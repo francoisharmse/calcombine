@@ -243,9 +243,15 @@ def config_from_dict(data, path: Path = DEFAULT_CONFIG) -> Config:
 
 def load_config(path: Path = DEFAULT_CONFIG, require: bool = True) -> Config | None:
     if not path.exists():
-        if not require:
+        # first run of a packaged install: seed the user config from the bundled example
+        example = SCRIPT_DIR / "config.example.yaml"
+        if path == DEFAULT_CONFIG and example.exists():
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(example.read_text(encoding="utf-8"), encoding="utf-8")
+        elif not require:
             return None
-        raise ConfigError(f"config file not found: {path} (copy config.example.yaml to config.yaml)")
+        else:
+            raise ConfigError(f"config file not found: {path} (copy config.example.yaml to config.yaml)")
     import yaml
     try:
         data = yaml.safe_load(path.read_text(encoding="utf-8"))
