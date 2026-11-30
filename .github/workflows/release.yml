@@ -1,0 +1,16 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+jobs:
+  trigger-bottle:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger tap bottle build
+        env:
+          GH_TOKEN: ${{ secrets.TAP_DISPATCH_TOKEN }}
+        run: |
+          gh api repos/francoisharmse/homebrew-tap/actions/workflows/bottle.yml/dispatches \
+            -f ref=main -f "inputs[version]=${{ github.ref_name }}"
