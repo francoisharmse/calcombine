@@ -35,27 +35,6 @@ AGENT_PLIST = Path.home() / "Library" / "LaunchAgents" / f"{AGENT_LABEL}.plist"
 OLD_AGENTS = ("local.calendar-agenda", "local.calendar-agenda.menubar")  # pre-app background jobs
 LOG = Path.home() / "Library" / "Logs" / "calendar-agenda.log"
 
-LAUNCHER_SH = """\
-#!/bin/sh
-# CalWeave launcher: exec replaces this script with python, so signals and the
-# process lifecycle behave exactly like a compiled binary.
-LOG="$HOME/Library/Logs/calendar-agenda.log"
-PY={py}
-if [ ! -x "$PY" ]; then
-    echo "[app] $PY not found - run 'uv sync' in {proj} (or reinstall calweave)" >> "$LOG"
-    exit 78
-fi
-export PYTHONUNBUFFERED=1
-export CALENDAR_AGENDA_APP=1   # permissions belong to the app, not to python
-cd {proj} || exit 1
-exec "$PY" {script} --config {cfg} --with-server >> "$LOG" 2>&1
-"""
-
-
-def _sh_quote(s: str) -> str:
-    return "'" + s.replace("'", "'\\''") + "'"
-
-
 def _run(*cmd, **kw):
     return subprocess.run([str(c) for c in cmd], check=True, capture_output=True, text=True, **kw)
 
@@ -131,12 +110,14 @@ def build(dest: Path = APP_PATH) -> Path:
         macos, res = app / "Contents" / "MacOS", app / "Contents" / "Resources"
         macos.mkdir(parents=True)
         res.mkdir()
-        launcher = macos / EXECUTABLE
-        launcher.write_text(LAUNCHER_SH.format(
-            py=_sh_quote(str(py)), proj=_sh_quote(str(PROJECT_DIR)),
-            script=_sh_quote(str(PROJECT_DIR / "menubar.py")),
-            cfg=_sh_quote(str(ca.DEFAULT_CONFIG))))
-        launcher.chmod(0o755)
+        # prebuilt universal binary: real Mach-O so TCC attributes permissions to
+        # CalWeave, and identical everywhere so its cdhash - and the user's grants -
+        # survive rebuilds and brew upgrades (paths live in launch.conf, not the binary)
+        shutil.copy(PROJECT_DIR / "assets" / "launcher", macos / EXECUTABLE)
+        (macos / EXECUTABLE).chmod(0o755)
+        (res / "launch.conf").write_text("\n".join([
+            str(py), str(PROJECT_DIR / "menubar.py"), str(ca.DEFAULT_CONFIG), str(PROJECT_DIR),
+        ]) + "\n")
         icon = PROJECT_DIR / "assets" / "AppIcon.icns"
         if icon.exists():
             shutil.copy(icon, res / "AppIcon.icns")
