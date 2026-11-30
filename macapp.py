@@ -100,6 +100,21 @@ def make_icon(dest: Path) -> None:
         _run("iconutil", "-c", "icns", iconset, "-o", dest)
 
 
+def _stable_path(p: Path) -> Path:
+    """Rewrite /opt/homebrew/Cellar/<keg>/<version>/... to the versionless /opt/homebrew/opt/<keg>/...
+    symlink: launch.conf then never changes across brew upgrades, so the signed bundle's cdhash -
+    and the user's TCC grants - survive upgrades."""
+    parts = p.parts
+    if "Cellar" in parts:
+        i = parts.index("Cellar")
+        if len(parts) > i + 2:
+            opt = Path(*parts[:i]) / "opt" / parts[i + 1]
+            candidate = opt.joinpath(*parts[i + 3:])
+            if candidate.exists() or opt.exists():
+                return candidate
+    return p
+
+
 def build(dest: Path = APP_PATH) -> Path:
     import calendar_agenda as ca
     # keep sys.executable verbatim: .resolve() would follow the venv symlink to the
@@ -116,7 +131,8 @@ def build(dest: Path = APP_PATH) -> Path:
         shutil.copy(PROJECT_DIR / "assets" / "launcher", macos / EXECUTABLE)
         (macos / EXECUTABLE).chmod(0o755)
         (res / "launch.conf").write_text("\n".join([
-            str(py), str(PROJECT_DIR / "menubar.py"), str(ca.DEFAULT_CONFIG), str(PROJECT_DIR),
+            str(_stable_path(py)), str(_stable_path(PROJECT_DIR / "menubar.py")),
+            str(ca.DEFAULT_CONFIG), str(_stable_path(PROJECT_DIR)),
         ]) + "\n")
         icon = PROJECT_DIR / "assets" / "AppIcon.icns"
         if icon.exists():
