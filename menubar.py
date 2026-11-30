@@ -167,6 +167,18 @@ def main() -> int:
         NSApplication.sharedApplication().setActivationPolicy_(NSApplicationActivationPolicyAccessory)
     except Exception:
         pass
+
+    # LaunchServices never re-runs the executable when a running app's icon is clicked;
+    # it only sends a reopen event. Handle it so clicking CalWeave opens the dashboard.
+    cfg = ca.load_config(args.config)
+    dashboard_url = ca.dashboard_url(cfg)
+
+    class ReopenNSApp(rumps.rumps.NSApp):
+        def applicationShouldHandleReopen_hasVisibleWindows_(self, _sender, _has_windows):
+            open_dashboard_window(dashboard_url)
+            return True
+
+    rumps.rumps.NSApp = ReopenNSApp
     AgendaApp(args.config, with_server=args.with_server).run()
     return 0
 
