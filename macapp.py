@@ -2,9 +2,9 @@
 """
 macapp.py - build and install "CalWeave.app", a menu bar app that starts at login.
 
-The app is a tiny native launcher (compiled here with clang) that runs this project's
-uv-managed Python: .venv/bin/python menubar.py --with-server. Code and dependencies stay
-managed by uv in the project folder; rebuild the app only if you move the folder.
+The app is a tiny shell-script launcher that runs this project's Python:
+<python> menubar.py --with-server. Code and dependencies stay where the package
+was installed (uv venv, brew, pipx); rebuild the app only if that location moves.
 
 macOS permissions (Calendars, Accessibility) belong to the app, because it is the
 "responsible" process for the Python it starts.
@@ -35,56 +35,25 @@ AGENT_PLIST = Path.home() / "Library" / "LaunchAgents" / f"{AGENT_LABEL}.plist"
 OLD_AGENTS = ("local.calendar-agenda", "local.calendar-agenda.menubar")  # pre-app background jobs
 LOG = Path.home() / "Library" / "Logs" / "calendar-agenda.log"
 
-LAUNCHER_C = r"""
-#include <errno.h>
-#include <fcntl.h>
-#include <limits.h>
-#include <signal.h>
-#include <spawn.h>
-#include <stdio.h>
-#include <stdlib.h>
-#include <sys/wait.h>
-#include <unistd.h>
-
-extern char **environ;
-static pid_t child = 0;
-static void forward(int sig) { if (child > 0) kill(child, sig); }
-
-int main(void) {
-    const char *proj = PROJECT_DIR;
-    const char *py = PYBIN;
-    const char *script = MENUBAR;
-    const char *cfg = CFGFILE;
-    char log[PATH_MAX];
-    const char *home = getenv("HOME");
-    snprintf(log, sizeof log, "%s/Library/Logs/calendar-agenda.log", home ? home : "/tmp");
-
-    posix_spawn_file_actions_t fa;
-    posix_spawn_file_actions_init(&fa);
-    posix_spawn_file_actions_addopen(&fa, 1, log, O_WRONLY | O_CREAT | O_APPEND, 0644);
-    posix_spawn_file_actions_adddup2(&fa, 1, 2);
-
-    if (access(py, X_OK) != 0) {
-        FILE *f = fopen(log, "a");
-        if (f) { fprintf(f, "[app] %s not found - run 'uv sync' in %s\n", py, proj); fclose(f); }
-        return 78;
-    }
-    setenv("PYTHONUNBUFFERED", "1", 1);
-    setenv("CALENDAR_AGENDA_APP", "1", 1);  /* permissions belong to the app, not to python */
-    if (chdir(proj) != 0) return 1;
-    signal(SIGTERM, forward);
-    signal(SIGINT, forward);
-    signal(SIGHUP, forward);
-
-    char *args[] = {py, script, "--config", cfg, "--with-server", NULL};
-    if (posix_spawn(&child, py, &fa, NULL, args, environ) != 0) return 1;
-    int st;
-    while (waitpid(child, &st, 0) < 0) {
-        if (errno != EINTR) return 1;
-    }
-    return WIFEXITED(st) ? WEXITSTATUS(st) : 1;
-}
+LAUNCHER_SH = """\
+#!/bin/sh
+# CalWeave launcher: exec replaces this script with python, so signals and the
+# process lifecycle behave exactly like a compiled binary.
+LOG="$HOME/Library/Logs/calendar-agenda.log"
+PY={py}
+if [ ! -x "$PY" ]; then
+    echo "[app] $PY not found - run 'uv sync' in {proj} (or reinstall calweave)" >> "$LOG"
+    exit 78
+fi
+export PYTHONUNBUFFERED=1
+export CALENDAR_AGENDA_APP=1   # permissions belong to the app, not to python
+cd {proj} || exit 1
+exec "$PY" {script} --config {cfg} --with-server >> "$LOG" 2>&1
 """
+
+
+def _sh_quote(s: str) -> str:
+    return "'" + s.replace("'", "'\\''") + "'"
 
 
 def _run(*cmd, **kw):
@@ -152,28 +121,22 @@ def make_icon(dest: Path) -> None:
         _run("iconutil", "-c", "icns", iconset, "-o", dest)
 
 
-def _c_literal(s: str) -> str:
-    return '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'
-
-
 def build(dest: Path = APP_PATH) -> Path:
     import calendar_agenda as ca
-    py = Path(sys.executable).resolve()  # .venv/bin/python or the brew virtualenv's python
-    if shutil.which("clang") is None:
-        raise SystemExit("clang not found - install the Command Line Tools: xcode-select --install")
+    # keep sys.executable verbatim: .resolve() would follow the venv symlink to the
+    # base interpreter, losing the venv's site-packages (rumps, pyobjc, ...)
+    py = Path(sys.executable)
     with tempfile.TemporaryDirectory() as tmp:
         app = Path(tmp) / f"{APP_NAME}.app"
         macos, res = app / "Contents" / "MacOS", app / "Contents" / "Resources"
         macos.mkdir(parents=True)
         res.mkdir()
-        src = Path(tmp) / "launcher.c"
-        src.write_text(LAUNCHER_C)
-        _run("clang", "-O2", "-Wall", "-mmacosx-version-min=13.0",
-             f"-DPROJECT_DIR={_c_literal(str(PROJECT_DIR))}",
-             f"-DPYBIN={_c_literal(str(py))}",
-             f"-DMENUBAR={_c_literal(str(PROJECT_DIR / 'menubar.py'))}",
-             f"-DCFGFILE={_c_literal(str(ca.DEFAULT_CONFIG))}",
-             "-o", macos / EXECUTABLE, src)
+        launcher = macos / EXECUTABLE
+        launcher.write_text(LAUNCHER_SH.format(
+            py=_sh_quote(str(py)), proj=_sh_quote(str(PROJECT_DIR)),
+            script=_sh_quote(str(PROJECT_DIR / "menubar.py")),
+            cfg=_sh_quote(str(ca.DEFAULT_CONFIG))))
+        launcher.chmod(0o755)
         icon = PROJECT_DIR / "assets" / "AppIcon.icns"
         if icon.exists():
             shutil.copy(icon, res / "AppIcon.icns")
