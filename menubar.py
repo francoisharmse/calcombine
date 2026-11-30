@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import fcntl
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -139,8 +140,9 @@ class AgendaApp(rumps.App):
 def open_dashboard_window(url: str) -> None:
     """Open the dashboard in a native window (a browser tab if pywebview isn't available)."""
     helper = Path(__file__).resolve().parent / "webview_window.py"
+    python = os.environ.get("CALWEAVE_PYTHON") or sys.executable
     try:
-        subprocess.Popen([sys.executable, str(helper), url],
+        subprocess.Popen([python, str(helper), url],
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                          start_new_session=True)
     except OSError:

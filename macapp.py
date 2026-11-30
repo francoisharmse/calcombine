@@ -127,33 +127,17 @@ def build(dest: Path = APP_PATH) -> Path:
         # survive rebuilds and brew upgrades (paths live in launch.conf, not the binary)
         shutil.copy(PROJECT_DIR / "assets" / "launcher", macos / EXECUTABLE)
         (macos / EXECUTABLE).chmod(0o755)
-        # bundle a copy of the real python binary: the process image then lives inside
-        # CalWeave.app, so macOS attributes the menu bar extra and TCC permissions to
-        # CalWeave rather than to python3.x. The copy can't find its stdlib or the venv
-        # on its own, so PYTHONHOME/PYTHONPATH go in launch.conf.
+        # the launcher embeds python in-process (dlopen libpython + Py_Initialize):
+        # the running process IS the CalWeave binary, so the menu bar settings, tab
+        # switcher and TCC all show "CalWeave" - no python3.x anywhere
         import sysconfig
-        real_py = Path(sys.executable).resolve()  # resolution wanted here: the actual binary
-        bundled_py = macos / "calweave-python"
-        shutil.copy(real_py, bundled_py)
-        bundled_py.chmod(0o755)
-        # copy any @executable_path-relative dylibs (uv pythons link libpython that way;
-        # brew framework python uses absolute paths and needs nothing)
-        import os.path
-        otool = subprocess.run(["otool", "-L", str(real_py)], capture_output=True, text=True).stdout
-        for line in otool.splitlines()[1:]:
-            ref = line.strip().split(" ")[0]
-            if ref.startswith("@executable_path/"):
-                rel = ref[len("@executable_path/"):]
-                src = Path(os.path.normpath(real_py.parent / rel))
-                dst = Path(os.path.normpath(macos / rel))
-                if src.exists() and not dst.exists():
-                    dst.parent.mkdir(parents=True, exist_ok=True)
-                    shutil.copy(src, dst)
+        libpython = Path(sysconfig.get_config_var("LIBDIR")) / f"libpython{sysconfig.get_python_version()}.dylib"
         (res / "launch.conf").write_text("\n".join([
-            str(dest / "Contents" / "MacOS" / "calweave-python"), str(_stable_path(PROJECT_DIR / "menubar.py")),
+            str(_stable_path(libpython)), str(_stable_path(PROJECT_DIR / "menubar.py")),
             str(ca.DEFAULT_CONFIG), str(_stable_path(PROJECT_DIR)),
             str(_stable_path(Path(sysconfig.get_path("purelib")))),
             str(_stable_path(Path(sys.base_prefix))),
+            str(_stable_path(Path(sys.executable))),  # for spawning helper processes (webview)
         ]) + "\n")
         icon = PROJECT_DIR / "assets" / "AppIcon.icns"
         if icon.exists():
