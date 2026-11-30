@@ -1,6 +1,6 @@
 #!/bin/bash
-# install.sh - set up the uv environment and install Calendar Agenda (no sudo needed).
-#   ./install.sh            build ~/Applications/Calendar Agenda.app (menu bar app + dashboard server),
+# install.sh - set up the uv environment and install CalWeave (no sudo needed).
+#   ./install.sh            build ~/Applications/CalWeave.app (menu bar app + dashboard server),
 #                           start it now and at every login
 #   ./install.sh --no-app   instead: only the headless dashboard server as a launchd agent
 set -euo pipefail
@@ -26,13 +26,13 @@ if [[ ! -f "$DIR/config.yaml" ]]; then
 fi
 
 if [[ $APP -eq 1 ]]; then
-  echo "==> Calendar Agenda.app"
+  echo "==> CalWeave.app"
   "$PY" "$DIR/macapp.py" install
   echo
-  echo "Grant the permissions macOS asks for to 'Calendar Agenda':"
+  echo "Grant the permissions macOS asks for to 'CalWeave':"
   echo "  Calendars      - for Apple Calendar calendars"
   echo "  Accessibility  - for web (browser tab) calendars"
-  echo "    (System Settings > Privacy & Security > Accessibility; switch on Calendar Agenda)"
+  echo "    (System Settings > Privacy & Security > Accessibility; switch on CalWeave)"
   exit 0
 fi
 

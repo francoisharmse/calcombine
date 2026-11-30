@@ -194,7 +194,7 @@ def is_trusted(prompt: bool = False) -> bool:
 def _browser_app(browser: str):
     AS, NSWorkspace = _ax()
     if not is_trusted(prompt=False):
-        who = ("Calendar Agenda" if os.environ.get("CALENDAR_AGENDA_APP")
+        who = ("CalWeave" if os.environ.get("CALENDAR_AGENDA_APP")
                else os.path.realpath(sys.executable))
         raise ReadError(f"no Accessibility permission for {who} "
                         "(System Settings > Privacy & Security > Accessibility: switch it on)")

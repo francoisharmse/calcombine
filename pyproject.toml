@@ -32,4 +32,4 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
-py-modules = ["calendar_agenda", "menubar", "outlook_web_reader", "server", "macapp"]
+py-modules = ["calendar_agenda", "menubar", "outlook_web_reader", "server", "macapp", "webview_window"]

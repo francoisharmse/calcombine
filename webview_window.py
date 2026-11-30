@@ -11,6 +11,7 @@ from __future__ import annotations
 import fcntl
 import os
 import sys
+from pathlib import Path
 
 import webview
 
@@ -35,11 +36,29 @@ def main() -> int:
 
     PIDFILE.write_text(str(os.getpid()))
     try:
-        webview.create_window("Calendar Agenda", url, width=1180, height=780, min_size=(720, 480))
+        _set_dock_icon()
+        webview.create_window("CalWeave", url, width=1180, height=780, min_size=(720, 480))
         webview.start()
     finally:
         PIDFILE.unlink(missing_ok=True)
     return 0
+
+
+def _set_dock_icon() -> None:
+    """This is a bare python process, so give its Dock icon the app icon (best-effort)."""
+    candidates = [
+        Path(__file__).resolve().parent / "assets" / "AppIcon.icns",
+        Path.home() / "Applications" / "CalWeave.app" / "Contents" / "Resources" / "AppIcon.icns",
+    ]
+    try:
+        from AppKit import NSApplication, NSImage
+        for icns in candidates:
+            img = NSImage.alloc().initWithContentsOfFile_(str(icns))
+            if img is not None:
+                NSApplication.sharedApplication().setApplicationIconImage_(img)
+                return
+    except Exception:
+        pass
 
 
 def _focus_running_window() -> None:

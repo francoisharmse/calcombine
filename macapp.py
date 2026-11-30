@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-macapp.py - build and install "Calendar Agenda.app", a menu bar app that starts at login.
+macapp.py - build and install "CalWeave.app", a menu bar app that starts at login.
 
 The app is a tiny native launcher (compiled here with clang) that runs this project's
 uv-managed Python: .venv/bin/python menubar.py --with-server. Code and dependencies stay
@@ -26,9 +26,9 @@ import tempfile
 from pathlib import Path
 
 PROJECT_DIR = Path(__file__).resolve().parent
-APP_NAME = "Calendar Agenda"
+APP_NAME = "CalWeave"
 BUNDLE_ID = "local.calendar-agenda"
-EXECUTABLE = "CalendarAgenda"
+EXECUTABLE = "CalWeave"
 APP_PATH = Path.home() / "Applications" / f"{APP_NAME}.app"
 AGENT_LABEL = "local.calendar-agenda.app"
 AGENT_PLIST = Path.home() / "Library" / "LaunchAgents" / f"{AGENT_LABEL}.plist"
@@ -52,10 +52,10 @@ static void forward(int sig) { if (child > 0) kill(child, sig); }
 
 int main(void) {
     const char *proj = PROJECT_DIR;
-    char py[PATH_MAX], script[PATH_MAX], cfg[PATH_MAX], log[PATH_MAX];
-    snprintf(py, sizeof py, "%s/.venv/bin/python", proj);
-    snprintf(script, sizeof script, "%s/menubar.py", proj);
-    snprintf(cfg, sizeof cfg, "%s/config.yaml", proj);
+    const char *py = PYBIN;
+    const char *script = MENUBAR;
+    const char *cfg = CFGFILE;
+    char log[PATH_MAX];
     const char *home = getenv("HOME");
     snprintf(log, sizeof log, "%s/Library/Logs/calendar-agenda.log", home ? home : "/tmp");
 
@@ -152,10 +152,13 @@ def make_icon(dest: Path) -> None:
         _run("iconutil", "-c", "icns", iconset, "-o", dest)
 
 
+def _c_literal(s: str) -> str:
+    return '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
 def build(dest: Path = APP_PATH) -> Path:
-    py = PROJECT_DIR / ".venv" / "bin" / "python"
-    if not py.exists():
-        raise SystemExit(f"{py} not found - run 'uv sync' first")
+    import calendar_agenda as ca
+    py = Path(sys.executable).resolve()  # .venv/bin/python or the brew virtualenv's python
     if shutil.which("clang") is None:
         raise SystemExit("clang not found - install the Command Line Tools: xcode-select --install")
     with tempfile.TemporaryDirectory() as tmp:
@@ -165,12 +168,19 @@ def build(dest: Path = APP_PATH) -> Path:
         res.mkdir()
         src = Path(tmp) / "launcher.c"
         src.write_text(LAUNCHER_C)
-        proj_literal = '"' + str(PROJECT_DIR).replace("\\", "\\\\").replace('"', '\\"') + '"'
-        _run("clang", "-O2", "-Wall", "-mmacosx-version-min=13.0", f"-DPROJECT_DIR={proj_literal}",
+        _run("clang", "-O2", "-Wall", "-mmacosx-version-min=13.0",
+             f"-DPROJECT_DIR={_c_literal(str(PROJECT_DIR))}",
+             f"-DPYBIN={_c_literal(str(py))}",
+             f"-DMENUBAR={_c_literal(str(PROJECT_DIR / 'menubar.py'))}",
+             f"-DCFGFILE={_c_literal(str(ca.DEFAULT_CONFIG))}",
              "-o", macos / EXECUTABLE, src)
-        make_icon(res / "AppIcon.icns")
+        icon = PROJECT_DIR / "assets" / "AppIcon.icns"
+        if icon.exists():
+            shutil.copy(icon, res / "AppIcon.icns")
+        else:
+            make_icon(res / "AppIcon.icns")
         version = _version()
-        usage = ("Calendar Agenda reads only the start and end times of your events to show one "
+        usage = ("CalWeave reads only the start and end times of your events to show one "
                  "combined agenda on this Mac. Nothing is changed or sent anywhere.")
         with open(app / "Contents" / "Info.plist", "wb") as f:
             plistlib.dump({
@@ -193,6 +203,9 @@ def build(dest: Path = APP_PATH) -> Path:
         dest.parent.mkdir(parents=True, exist_ok=True)
         if dest.exists():
             shutil.rmtree(dest)
+        old = dest.parent / "Calendar Agenda.app"  # pre-rename name
+        if old.exists() and old != dest:
+            shutil.rmtree(old)
         shutil.move(str(app), str(dest))
     subprocess.run(["/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/"
                     "Support/lsregister", "-f", str(dest)], capture_output=True)
@@ -223,7 +236,7 @@ def install_agent(app: Path = APP_PATH, start: bool = True) -> None:
         plistlib.dump({
             "Label": AGENT_LABEL,
             "ProgramArguments": [str(app / "Contents" / "MacOS" / EXECUTABLE)],
-            "AssociatedBundleIdentifiers": [BUNDLE_ID],  # shows as "Calendar Agenda" in Login Items
+            "AssociatedBundleIdentifiers": [BUNDLE_ID],  # shows as "CalWeave" in Login Items
             "RunAtLoad": True,
             "KeepAlive": {"SuccessfulExit": False},
             "ThrottleInterval": 30,
@@ -286,12 +299,12 @@ def main() -> int:
             # an ad-hoc signed app gets a new identity when it changes; macOS would keep
             # rejecting the old Accessibility grant, so clear it and let macOS ask again
             subprocess.run(["tccutil", "reset", "Accessibility", BUNDLE_ID], capture_output=True)
-            print("The app changed: switch Accessibility on again for Calendar Agenda when macOS asks.")
+            print("The app changed: switch Accessibility on again for CalWeave when macOS asks.")
         for label in remove_old_agents():
             print(f"Removed old background job {label} (the app replaces it)")
         install_agent(app)
         print(f"Started {APP_NAME}; it will start at every login. Look for it in the menu bar.")
-        print("On first run macOS asks for Calendar access and Accessibility for 'Calendar Agenda'.")
+        print("On first run macOS asks for Calendar access and Accessibility for 'CalWeave'.")
     elif args.cmd == "uninstall":
         remove_agent()
         print("Stopped and removed the login agent.")

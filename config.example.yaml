@@ -1,4 +1,4 @@
-# CalWeave / Calendar Agenda - example configuration.
+# CalWeave - example configuration.
 # install.sh copies this file to config.yaml (which is git-ignored, it is yours).
 # Edit config.yaml here or in the dashboard: uv run calendar-agenda --open > Calendars.
 # Saving from the dashboard rewrites config.yaml (comments are not kept; a backup goes to config.yaml.bak).

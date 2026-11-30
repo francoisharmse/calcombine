@@ -12,12 +12,12 @@ double-book yourself. CalWeave weaves them together into a single week view and 
 - **Works with calendars you can't add to your Mac.** It can read Outlook on the web from an open browser
   tab, the way a screen reader does.
 
-The app itself is called **Calendar Agenda**: a menu bar app plus a week view in your browser at
+The app itself is called **CalWeave**: a menu bar app plus a week view in your browser at
 http://127.0.0.1:8765.
 
 ```
  macOS Calendar (Exchange, Google, iCloud, …) ─┐
- Outlook on the web in Edge / Chrome / Brave ──┼──▶  Calendar Agenda  ──▶  week view + menu bar
+ Outlook on the web in Edge / Chrome / Brave ──┼──▶  CalWeave  ──▶  week view + menu bar
  .ics / webcal links ──────────────────────────┘     (this Mac only)
 ```
 
@@ -65,7 +65,7 @@ cd CalWeave
 `install.sh` (no `sudo` needed):
 1. runs `uv sync` to create `.venv` with the pinned Python and dependencies;
 2. copies `config.example.yaml` to `config.yaml` if you don't have one yet;
-3. builds **~/Applications/Calendar Agenda.app**, starts it, and registers it to start at every login.
+3. builds **~/Applications/CalWeave.app**, starts it, and registers it to start at every login.
 
 Then open the week view from the menu bar (**Open week view**) or with:
 ```bash
@@ -79,14 +79,14 @@ Prefer no menu bar app? `./install.sh --no-app` installs only the background das
 (as a launchd agent).
 
 ## First run: permissions
-macOS asks once for each of these; grant them to **Calendar Agenda**:
+macOS asks once for each of these; grant them to **CalWeave**:
 
 | Permission | Needed for | Where |
 |---|---|---|
 | Calendars (full access) | Apple Calendar calendars | System Settings › Privacy & Security › Calendars |
 | Accessibility | Browser calendars (Outlook on the web) | System Settings › Privacy & Security › Accessibility |
 
-If Calendar Agenda isn't in the Accessibility list, click **+** and add `~/Applications/Calendar Agenda.app`.
+If CalWeave isn't in the Accessibility list, click **+** and add `~/Applications/CalWeave.app`.
 
 The app is ad-hoc signed on your Mac. When a rebuild changes it, macOS sees a different app and refuses the
 old Accessibility permission even though the switch still looks on. `install.sh` detects this, clears the
@@ -201,16 +201,16 @@ Run in the project folder:
 | `uv run calendar-agenda --list-calendars` | Calendars macOS Calendar knows about (for `title`/`account`) |
 | `uv run calendar-agenda --serve` | Run the dashboard server in the foreground |
 | `uv run calendar-agenda-menubar` | Run the menu bar app from the terminal |
-| `uv run calendar-agenda-app install \| build \| status \| uninstall` | Manage Calendar Agenda.app |
+| `uv run calendar-agenda-app install \| build \| status \| uninstall` | Manage CalWeave.app |
 | `uv run outlook-web-read` | Test the browser reader (prints times only) |
 
-When you run commands from a terminal, the *terminal app* needs the permissions above, not Calendar Agenda.
+When you run commands from a terminal, the *terminal app* needs the permissions above, not CalWeave.
 
 ## Updating and uninstalling
 ```bash
 git pull && ./install.sh          # update; switch Accessibility on again if asked
 ./uninstall.sh                    # stop the app and remove the login item (keeps the app)
-./uninstall.sh --remove-app       # also delete ~/Applications/Calendar Agenda.app
+./uninstall.sh --remove-app       # also delete ~/Applications/CalWeave.app
 ```
 The project folder, `config.yaml` and the cached data in
 `~/Library/Application Support/CalendarAgenda/` are left alone; delete them yourself if you want.
@@ -218,12 +218,12 @@ The project folder, `config.yaml` and the cached data in
 ## Troubleshooting
 | Problem | Fix |
 |---|---|
-| *no Accessibility permission for Calendar Agenda* | Switch it on in Privacy & Security › Accessibility. Already on? Remove it with **−** and add `~/Applications/Calendar Agenda.app` again with **+**. |
+| *no Accessibility permission for CalWeave* | Switch it on in Privacy & Security › Accessibility. Already on? Remove it with **−** and add `~/Applications/CalWeave.app` again with **+**. |
 | *… is not running* / calendar not visible | Open the calendar in the browser as the front tab of a window that isn't minimised, or press **⟳ Refresh** with *open if missing* on. |
 | Days marked *not read* | Show those days in Outlook on the web and press **⟳ Refresh**. |
-| Apple calendar missing | Check it appears in Calendar.app and that Calendar Agenda has full Calendars access. |
+| Apple calendar missing | Check it appears in Calendar.app and that CalWeave has full Calendars access. |
 | *missing or wrong token* | Reload the page. |
-| Week view doesn't open | Is Calendar Agenda in the menu bar? Run `uv run calendar-agenda-app status`. |
+| Week view doesn't open | Is CalWeave in the menu bar? Run `uv run calendar-agenda-app status`. |
 
 - Log: `~/Library/Logs/calendar-agenda.log`
 - Restart: `launchctl kickstart -k gui/$(id -u)/local.calendar-agenda.app`
@@ -237,13 +237,13 @@ The project folder, `config.yaml` and the cached data in
 | `dashboard.html` | Week view, Refresh button and Calendars dialog |
 | `help.html` | Built-in help page (`/help`) |
 | `menubar.py` | Menu bar app (rumps); also hosts the dashboard server |
-| `macapp.py` | Builds `Calendar Agenda.app` (native launcher, icon, Info.plist, ad-hoc signature) and its login agent |
+| `macapp.py` | Builds `CalWeave.app` (native launcher, icon, Info.plist, ad-hoc signature) and its login agent |
 | `install.sh`, `uninstall.sh` | Set up / remove everything |
 | `config.example.yaml` | Example configuration |
 
 The app is a tiny compiled launcher that starts the project's `.venv/bin/python menubar.py --with-server`.
 Because the app is the "responsible process", macOS attributes the Calendars and Accessibility permissions to
-Calendar Agenda rather than to Python.
+CalWeave rather than to Python.
 
 ## Privacy and security
 - Stored: start/end times, busy/tentative status and the calendar label, in

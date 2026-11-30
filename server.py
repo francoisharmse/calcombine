@@ -23,6 +23,7 @@ import calendar_agenda as ca
 
 DASHBOARD = ca.SCRIPT_DIR / "dashboard.html"
 HELP = ca.SCRIPT_DIR / "help.html"
+ICON = ca.SCRIPT_DIR / "assets" / "icon-256.png"
 MAX_BODY = 1_000_000
 
 
@@ -88,7 +89,7 @@ class Handler(BaseHTTPRequestHandler):
         if ctype == "text/html":
             self.send_header("Content-Security-Policy",
                              "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; "
-                             "connect-src 'self'; img-src data:; frame-ancestors 'none'; base-uri 'none'; "
+                             "connect-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; "
                              "form-action 'none'")
         self.end_headers()
         self.wfile.write(data)
@@ -134,6 +135,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, html, "text/html")
         if u.path in ("/help", "/help.html"):  # static, contains no calendar data
             return self._send(200, HELP.read_text(encoding="utf-8"), "text/html")
+        if u.path in ("/icon.png", "/favicon.ico"):
+            return self._send(200, ICON.read_bytes(), "image/png")
         routes = {
             "/api/week": lambda: self.week(q),
             "/api/config": self.get_config,

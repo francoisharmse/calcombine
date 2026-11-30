@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="/icon.png">
 <title>CalWeave help</title>
 <style>
   :root { color-scheme: dark; --bg:#1c1c1e; --panel:#2c2c2e; --line:#3a3a3c; --muted:#8e8e93; --text:#f2f2f7;
@@ -40,8 +41,9 @@
 </head>
 <body>
 <header>
+  <img src="/icon.png" alt="CalWeave" style="width:34px;height:34px;border-radius:8px">
   <h1>CalWeave help</h1>
-  <span style="color:var(--muted)">Calendar Agenda: all your calendars in one local week view</span>
+  <span style="color:var(--muted)">CalWeave: all your calendars in one local week view</span>
   <a class="back" href="/">← Back to the week view</a>
 </header>
 <div class="wrap">
@@ -158,7 +160,7 @@ It only reads appointment times from the page; it never clicks, types or changes
 so each can be the front tab of a window at the same time.</div>
 
 <h2 id="menubar">Menu bar app</h2>
-<p><b>Calendar Agenda.app</b> (installed by <code>./install.sh</code> in <code>~/Applications</code>) shows the next
+<p><b>CalWeave.app</b> (installed by <code>./install.sh</code> in <code>~/Applications</code>) shows the next
 appointment in the menu bar and today's agenda in its menu, with <b>Refresh now</b>, <b>Open week view</b>,
 <b>Calendars…</b>, <b>Help</b> and <b>Open at login</b>. It also runs the dashboard server, so the week view is
 always available at <a href="/">http://127.0.0.1:8765</a>. It has no Dock icon.</p>
@@ -166,7 +168,7 @@ always available at <a href="/">http://127.0.0.1:8765</a>. It has no Dock icon.<
 Switch off <b>Open at login</b> in its menu to stop it starting at login.</p>
 
 <h2 id="permissions">Permissions</h2>
-<p>macOS asks once for each permission. They are given to <b>Calendar Agenda</b>:</p>
+<p>macOS asks once for each permission. They are given to <b>CalWeave</b>:</p>
 <table>
   <tr><th>Permission</th><th>Needed for</th><th>Where</th></tr>
   <tr><td>Calendars (full access)</td><td>Apple Calendar calendars</td><td>System Settings › Privacy &amp; Security › Calendars</td></tr>
@@ -175,8 +177,8 @@ Switch off <b>Open at login</b> in its menu to stop it starting at login.</p>
 <div class="warn">If you rebuild the app after changing its code, macOS treats it as a different app and refuses the old
 Accessibility permission, even though the switch still looks on. <code>./install.sh</code> notices this and asks
 you to switch it on again. If you ever see "no Accessibility permission" while the switch is on, remove
-Calendar Agenda from the list with <b>−</b>, then add it again with <b>+</b>
-(<code>~/Applications/Calendar Agenda.app</code>).</div>
+CalWeave from the list with <b>−</b>, then add it again with <b>+</b>
+(<code>~/Applications/CalWeave.app</code>).</div>
 
 <h2 id="settings">General settings</h2>
 <table>
@@ -211,8 +213,8 @@ Hover over the block to see what it overlaps with.</p>
 <h2 id="trouble">Troubleshooting</h2>
 <table>
   <tr><th>Message</th><th>What to do</th></tr>
-  <tr><td>no Accessibility permission for Calendar Agenda</td>
-      <td>Switch on Calendar Agenda in System Settings › Privacy &amp; Security › Accessibility. If it is already on,
+  <tr><td>no Accessibility permission for CalWeave</td>
+      <td>Switch on CalWeave in System Settings › Privacy &amp; Security › Accessibility. If it is already on,
           remove it with <b>−</b> and add it again (see <a href="#permissions">Permissions</a>).</td></tr>
   <tr><td>… is not running / calendar not visible</td>
       <td>Open the calendar in the browser and make it the front tab of a window that isn't minimised,
@@ -220,14 +222,14 @@ Hover over the block to see what it overlaps with.</p>
   <tr><td>"not read" on some days</td>
       <td>Show those days in Outlook on the web and press ⟳ Refresh.</td></tr>
   <tr><td>Apple calendar missing from the list</td>
-      <td>Check that it shows in Calendar.app, and that Calendar Agenda has Calendars access (full access).</td></tr>
+      <td>Check that it shows in Calendar.app, and that CalWeave has Calendars access (full access).</td></tr>
   <tr><td>missing or wrong token</td>
       <td>Reload the page.</td></tr>
   <tr><td>The week view doesn't open</td>
-      <td>Check that Calendar Agenda is running (menu bar), or run <code>uv run calendar-agenda --open</code>.</td></tr>
+      <td>Check that CalWeave is running (menu bar), or run <code>uv run calendar-agenda --open</code>.</td></tr>
 </table>
 <p>Log file: <code>~/Library/Logs/calendar-agenda.log</code>.
-Restart the app: quit it from the menu bar and open <code>~/Applications/Calendar Agenda.app</code>, or run
+Restart the app: quit it from the menu bar and open <code>~/Applications/CalWeave.app</code>, or run
 <code>launchctl kickstart -k gui/$(id -u)/local.calendar-agenda.app</code>.</p>
 
 <h2 id="cli">Command line</h2>

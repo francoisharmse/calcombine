@@ -35,8 +35,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 SCRIPT_DIR = Path(__file__).resolve().parent
-DEFAULT_CONFIG = SCRIPT_DIR / "config.yaml"
 DATA_DIR = Path(os.path.expanduser("~/Library/Application Support/CalendarAgenda"))
+DEFAULT_CONFIG = SCRIPT_DIR / "config.yaml"
+if not DEFAULT_CONFIG.exists():
+    DEFAULT_CONFIG = DATA_DIR / "config.yaml"  # packaged install (pip/brew): config lives in the data dir
 FALLBACK_COLOR = "#8e8e93"
 HEX_COLOR = re.compile(r"^#[0-9A-Fa-f]{6}$")
 SOURCE_TYPES = ("apple", "web", "ics")
