@@ -160,7 +160,7 @@ It only reads appointment times from the page; it never clicks, types or changes
 so each can be the front tab of a window at the same time.</div>
 
 <h2 id="menubar">Menu bar app</h2>
-<p><b>CalWeave.app</b> (installed by <code>./install.sh</code> in <code>~/Applications</code>) shows the next
+<p><b>CalWeave.app</b> (installed by <code>calweave-app install</code> in <code>~/Applications</code>) shows the next
 appointment in the menu bar and today's agenda in its menu, with <b>Refresh now</b>, <b>Open week view</b>,
 <b>Calendars…</b>, <b>Help</b> and <b>Open at login</b>. It also runs the dashboard server, so the week view is
 always available at <a href="/">http://127.0.0.1:8765</a>. It has no Dock icon.</p>
@@ -174,9 +174,8 @@ Switch off <b>Open at login</b> in its menu to stop it starting at login.</p>
   <tr><td>Calendars (full access)</td><td>Apple Calendar calendars</td><td>System Settings › Privacy &amp; Security › Calendars</td></tr>
   <tr><td>Accessibility</td><td>Browser calendars</td><td>System Settings › Privacy &amp; Security › Accessibility</td></tr>
 </table>
-<div class="warn">If you rebuild the app after changing its code, macOS treats it as a different app and refuses the old
-Accessibility permission, even though the switch still looks on. <code>./install.sh</code> notices this and asks
-you to switch it on again. If you ever see "no Accessibility permission" while the switch is on, remove
+<div class="warn">The app never changes once installed — not even when you upgrade with brew — so permissions are granted
+exactly once. If you ever see "no Accessibility permission" while the switch is on, remove
 CalWeave from the list with <b>−</b>, then add it again with <b>+</b>
 (<code>~/Applications/CalWeave.app</code>).</div>
 
@@ -226,7 +225,7 @@ Hover over the block to see what it overlaps with.</p>
   <tr><td>missing or wrong token</td>
       <td>Reload the page.</td></tr>
   <tr><td>The week view doesn't open</td>
-      <td>Check that CalWeave is running (menu bar), or run <code>uv run calendar-agenda --open</code>.</td></tr>
+      <td>Check that CalWeave is running (menu bar), or run <code>calweave --open</code>.</td></tr>
 </table>
 <p>Log file: <code>~/Library/Logs/calendar-agenda.log</code>.
 Restart the app: quit it from the menu bar and open <code>~/Applications/CalWeave.app</code>, or run
@@ -234,12 +233,12 @@ Restart the app: quit it from the menu bar and open <code>~/Applications/CalWeav
 
 <h2 id="cli">Command line</h2>
 <p>Run these in the project folder:</p>
-<pre><code>uv run calendar-agenda --open             # open the week view
-uv run calendar-agenda                    # refresh, then print today's agenda
-uv run calendar-agenda --days 5           # print five days
-uv run calendar-agenda --list-calendars   # calendars macOS Calendar knows about
-uv run calendar-agenda-app status         # is the app installed and running?</code></pre>
-<p>More in the project's <a href="https://github.com/francoisharmse/CalWeave#readme">README on GitHub</a>.</p>
+<pre><code>calweave --open             # open the week view
+calweave                    # refresh, then print today's agenda
+calweave --days 5           # print five days
+calweave --list-calendars   # calendars macOS Calendar knows about
+calweave-app status         # is the app installed and running?</code></pre>
+<p>More in the project's <a href="https://github.com/francoisharmse/calcombine#readme">README on GitHub</a>.</p>
 </main>
 </div>
 </body>

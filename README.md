@@ -49,34 +49,28 @@ http://127.0.0.1:8765.
 - Command line for printing the agenda (text or JSON) and scripting.
 
 ## Requirements
-- macOS 13 Ventura or later (Apple silicon or Intel).
-- [uv](https://docs.astral.sh/uv/) to manage Python and the dependencies: `brew install uv`
-  (or see the uv install docs). uv installs the right Python by itself.
-- Apple's Command Line Tools, to compile the app's small launcher: `xcode-select --install`.
+- macOS 13 Ventura or later, Apple silicon (prebuilt bottle: macOS 15 or later, Apple silicon; other Macs
+  build from source automatically).
+- [Homebrew](https://brew.sh).
 - For browser calendars: Microsoft Edge, Google Chrome or Brave.
 
 ## Install
 ```bash
-git clone https://github.com/francoisharmse/CalWeave.git
-cd CalWeave
-./install.sh
+brew install francoisharmse/tap/calweave
+calweave-app install
 ```
 
-`install.sh` (no `sudo` needed):
-1. runs `uv sync` to create `.venv` with the pinned Python and dependencies;
-2. copies `config.example.yaml` to `config.yaml` if you don't have one yet;
-3. builds **~/Applications/CalWeave.app**, starts it, and registers it to start at every login.
+- `brew install` downloads a prebuilt bottle (no compiler or Command Line Tools needed) with Python and
+  all dependencies included.
+- `calweave-app install` builds **~/Applications/CalWeave.app**, starts it, and registers it to start at
+  every login.
 
 Then open the week view from the menu bar (**Open week view**) or with:
 ```bash
-uv run calendar-agenda --open
+calweave --open
 ```
 
-> The app runs the code from the folder you cloned. Keep the folder where it is; if you move it, run
-> `./install.sh` again.
-
-Prefer no menu bar app? `./install.sh --no-app` installs only the background dashboard server
-(as a launchd agent).
+Prefer no menu bar app? `calweave --serve` runs only the background dashboard server.
 
 ## First run: permissions
 macOS asks once for each of these; grant them to **CalWeave**:
@@ -88,9 +82,10 @@ macOS asks once for each of these; grant them to **CalWeave**:
 
 If CalWeave isn't in the Accessibility list, click **+** and add `~/Applications/CalWeave.app`.
 
-The app is ad-hoc signed on your Mac. When a rebuild changes it, macOS sees a different app and refuses the
-old Accessibility permission even though the switch still looks on. `install.sh` detects this, clears the
-old entry and asks you to switch it on again.
+The app is ad-hoc signed on your Mac, but its contents never change once installed — not even when you
+upgrade CalWeave with brew — so macOS keeps recognising it and these permissions are granted exactly once.
+If you ever rebuild the app yourself from source and macOS stops recognising it, remove the stale entry
+from the Accessibility list with **−** and grant it again.
 
 ## Adding calendars
 Click **⚙ Calendars** in the week view, then **+ Add calendar**, and choose a type:
@@ -188,31 +183,33 @@ port: 8765
 | `backend` | global | How apple calendars are read: `auto`, `eventkit` or `applescript` |
 
 ## Command line
-Run in the project folder:
+The commands are on your PATH after `brew install` (the old `calendar-agenda*` names still work as aliases):
 
 | Command | What it does |
 |---|---|
-| `uv run calendar-agenda --open` | Open the week view (starts the server if needed) |
-| `uv run calendar-agenda` | Refresh web/ics calendars, print today's agenda |
-| `uv run calendar-agenda --days 5 --date 2026-12-07` | Print several days from a date |
-| `uv run calendar-agenda --json` | JSON instead of text |
-| `uv run calendar-agenda --no-refresh` | Use cached web/ics data |
-| `uv run calendar-agenda --refresh --open-missing` | Only refresh; open web calendars that aren't open |
-| `uv run calendar-agenda --list-calendars` | Calendars macOS Calendar knows about (for `title`/`account`) |
-| `uv run calendar-agenda --serve` | Run the dashboard server in the foreground |
-| `uv run calendar-agenda-menubar` | Run the menu bar app from the terminal |
-| `uv run calendar-agenda-app install \| build \| status \| uninstall` | Manage CalWeave.app |
-| `uv run outlook-web-read` | Test the browser reader (prints times only) |
+| `calweave --open` | Open the week view (starts the server if needed) |
+| `calweave` | Refresh web/ics calendars, print today's agenda |
+| `calweave --days 5 --date 2026-12-07` | Print several days from a date |
+| `calweave --json` | JSON instead of text |
+| `calweave --no-refresh` | Use cached web/ics data |
+| `calweave --refresh --open-missing` | Only refresh; open web calendars that aren't open |
+| `calweave --list-calendars` | Calendars macOS Calendar knows about (for `title`/`account`) |
+| `calweave --serve` | Run the dashboard server in the foreground |
+| `calweave-menubar` | Run the menu bar app from the terminal |
+| `calweave-app install \| build \| status \| uninstall` | Manage CalWeave.app |
+| `outlook-web-read` | Test the browser reader (prints times only) |
 
 When you run commands from a terminal, the *terminal app* needs the permissions above, not CalWeave.
 
 ## Updating and uninstalling
 ```bash
-git pull && ./install.sh          # update; switch Accessibility on again if asked
-./uninstall.sh                    # stop the app and remove the login item (keeps the app)
-./uninstall.sh --remove-app       # also delete ~/Applications/CalWeave.app
+brew upgrade calweave                          # update; the app picks it up at the next login or restart
+launchctl kickstart -k gui/$(id -u)/local.calendar-agenda.app   # restart it now
+
+calweave-app uninstall --remove-app            # stop the app, remove the login item and the .app
+brew uninstall calweave                        # remove the brew package
 ```
-The project folder, `config.yaml` and the cached data in
+Your `config.yaml` and the cached data in
 `~/Library/Application Support/CalendarAgenda/` are left alone; delete them yourself if you want.
 
 ## Troubleshooting
@@ -223,7 +220,7 @@ The project folder, `config.yaml` and the cached data in
 | Days marked *not read* | Show those days in Outlook on the web and press **⟳ Refresh**. |
 | Apple calendar missing | Check it appears in Calendar.app and that CalWeave has full Calendars access. |
 | *missing or wrong token* | Reload the page. |
-| Week view doesn't open | Is CalWeave in the menu bar? Run `uv run calendar-agenda-app status`. |
+| Week view doesn't open | Is CalWeave in the menu bar? Run `calweave-app status`. |
 
 - Log: `~/Library/Logs/calendar-agenda.log`
 - Restart: `launchctl kickstart -k gui/$(id -u)/local.calendar-agenda.app`
@@ -241,9 +238,9 @@ The project folder, `config.yaml` and the cached data in
 | `install.sh`, `uninstall.sh` | Set up / remove everything |
 | `config.example.yaml` | Example configuration |
 
-The app is a tiny compiled launcher that starts the project's `.venv/bin/python menubar.py --with-server`.
-Because the app is the "responsible process", macOS attributes the Calendars and Accessibility permissions to
-CalWeave rather than to Python.
+The app is a small universal binary that embeds the Python interpreter in-process and runs `menubar.py
+--with-server`. Because the app itself is the running process, macOS attributes the Calendars and
+Accessibility permissions — and the menu bar ownership — to CalWeave rather than to Python.
 
 ## Privacy and security
 - Stored: start/end times, busy/tentative status and the calendar label, in
@@ -256,6 +253,9 @@ CalWeave rather than to Python.
 
 ## Development
 ```bash
+git clone https://github.com/francoisharmse/calcombine.git
+cd calcombine
+brew install uv
 uv sync                                   # create .venv
 uv run calendar-agenda --serve            # dashboard in the foreground
 uv run calendar-agenda-menubar --with-server
@@ -265,7 +265,7 @@ uv add <package>                          # add a dependency (updates pyproject.
 runs, restart the app (`launchctl kickstart -k gui/$(id -u)/local.calendar-agenda.app`). Rebuilding the
 app (`uv run calendar-agenda-app install`) is only needed when `macapp.py` changes.
 
-Issues and pull requests are welcome: https://github.com/francoisharmse/CalWeave/issues
+Issues and pull requests are welcome: https://github.com/francoisharmse/calcombine/issues
 
 ## License
 [MIT](LICENSE) © 2026 Francois Harmse. Free to use, copy, change and share.
