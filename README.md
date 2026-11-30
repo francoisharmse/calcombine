@@ -253,7 +253,7 @@ Accessibility permissions — and the menu bar ownership — to CalWeave rather 
 
 ## Development
 ```bash
-git clone https://github.com/francoisharmse/calcombine.git
+git clone https://github.com/francoisharmse/calweave.git
 cd calcombine
 brew install uv
 uv sync                                   # create .venv
@@ -265,7 +265,7 @@ uv add <package>                          # add a dependency (updates pyproject.
 runs, restart the app (`launchctl kickstart -k gui/$(id -u)/local.calendar-agenda.app`). Rebuilding the
 app (`uv run calendar-agenda-app install`) is only needed when `macapp.py` changes.
 
-Issues and pull requests are welcome: https://github.com/francoisharmse/calcombine/issues
+Issues and pull requests are welcome: https://github.com/francoisharmse/calweave/issues
 
 ## License
 [MIT](LICENSE) © 2026 Francois Harmse. Free to use, copy, change and share.
