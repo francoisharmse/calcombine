@@ -221,3 +221,29 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# ---------------------------------------------------------------- CalWeave
+# Personal configuration: your calendar names, accounts and browser profiles.
+# Start from config.example.yaml (install.sh copies it to config.yaml).
+config.yaml
+config.yaml.bak
+config.*.yaml
+!config.example.yaml
+
+# Generated output and local data
+*.html
+!dashboard.html
+!help.html
+*.icns
+*.iconset/
+*.app/
+*.log
+
+# macOS / editors
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+.idea/
+.vscode/
+.claude/

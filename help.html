@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CalWeave help</title>
+<style>
+  :root { color-scheme: dark; --bg:#1c1c1e; --panel:#2c2c2e; --line:#3a3a3c; --muted:#8e8e93; --text:#f2f2f7;
+          --warn:#ff9f0a; --accent:#0a84ff; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,sans-serif; background:var(--bg); color:var(--text);
+         font-size:14px; line-height:1.55; }
+  header { position:sticky; top:0; background:var(--bg); border-bottom:1px solid var(--line); padding:10px 20px;
+           display:flex; gap:14px; align-items:center; z-index:2; }
+  header h1 { font-size:17px; margin:0; }
+  header a.back { margin-left:auto; }
+  a { color:var(--accent); text-decoration:none; } a:hover { text-decoration:underline; }
+  .wrap { display:flex; max-width:1100px; margin:0 auto; }
+  nav { width:230px; flex:none; padding:18px 10px 40px 20px; position:sticky; top:48px; align-self:flex-start;
+        max-height:calc(100vh - 48px); overflow:auto; }
+  nav a { display:block; padding:3px 0; color:var(--muted); } nav a:hover { color:var(--text); }
+  main { flex:1; padding:6px 24px 60px; min-width:0; }
+  h2 { font-size:19px; margin:30px 0 8px; padding-top:8px; border-top:1px solid var(--line); }
+  h2:first-child { border-top:0; }
+  h3 { font-size:15px; margin:18px 0 6px; }
+  code, kbd { font-family:ui-monospace,Menlo,monospace; font-size:12.5px; background:var(--panel);
+              border:1px solid var(--line); border-radius:4px; padding:1px 5px; }
+  pre { background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:10px 12px; overflow:auto; }
+  pre code { border:0; padding:0; background:none; }
+  table { border-collapse:collapse; width:100%; margin:8px 0; }
+  th, td { text-align:left; vertical-align:top; border-bottom:1px solid var(--line); padding:6px 8px; }
+  th { color:var(--muted); font-weight:600; }
+  .tip { border-left:3px solid var(--accent); background:#16263a; padding:8px 12px; border-radius:0 6px 6px 0; margin:10px 0; }
+  .warn { border-left:3px solid var(--warn); background:#2a2110; padding:8px 12px; border-radius:0 6px 6px 0; margin:10px 0; }
+  .demo { display:inline-block; border-left:3px solid #0078D4; background:#0078D433; padding:1px 8px; border-radius:4px; }
+  .demo.ov { outline:2px solid var(--warn); }
+  .demo.tent { background:repeating-linear-gradient(45deg,#0078D433 0 6px,transparent 6px 12px); }
+  @media (max-width: 760px) { nav { display:none; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>CalWeave help</h1>
+  <span style="color:var(--muted)">Calendar Agenda: all your calendars in one local week view</span>
+  <a class="back" href="/">← Back to the week view</a>
+</header>
+<div class="wrap">
+<nav>
+  <a href="#what">What it does</a>
+  <a href="#week">The week view</a>
+  <a href="#refresh">Refreshing</a>
+  <a href="#calendars">Adding calendars</a>
+  <a href="#types">Calendar types</a>
+  <a href="#web">Browser calendars</a>
+  <a href="#menubar">Menu bar app</a>
+  <a href="#permissions">Permissions</a>
+  <a href="#settings">General settings</a>
+  <a href="#privacy">Privacy</a>
+  <a href="#faq">Questions</a>
+  <a href="#trouble">Troubleshooting</a>
+  <a href="#cli">Command line</a>
+</nav>
+<main>
+
+<h2 id="what">What it does</h2>
+<p>If your appointments are spread over several calendars, for example a work Outlook, a client's Outlook on the web
+and a personal Google calendar, it's easy to look at one, think you're free, and double-book yourself.
+CalWeave puts all of them in <b>one week view on your Mac</b> and marks every place where appointments overlap.</p>
+<ul>
+  <li><b>Local:</b> everything is read and shown on this Mac. No cloud service, no account.</li>
+  <li><b>Read-only:</b> nothing is ever written back to any calendar.</li>
+  <li><b>Times only:</b> it shows when you're busy and in which calendar, not titles, locations or attendees.</li>
+</ul>
+
+<h2 id="week">The week view</h2>
+<p>Each block is an appointment, coloured by its calendar and labelled with the calendar's name and the time.</p>
+<table>
+  <tr><th>You see</th><th>Meaning</th></tr>
+  <tr><td><span class="demo">CLIENT 10:00–11:00</span></td><td>A busy block in calendar CLIENT.</td></tr>
+  <tr><td><span class="demo ov">CLIENT 10:00–11:00</span></td><td><b>Amber outline: overlaps another appointment.</b> Hover over it to see what it overlaps with. The banner above the week counts the blocks involved.</td></tr>
+  <tr><td><span class="demo tent">CLIENT 10:00–11:00 ?</span></td><td>Tentative (accepted as "maybe").</td></tr>
+  <tr><td>Faded block</td><td>Already over.</td></tr>
+  <tr><td>Red line</td><td>Now.</td></tr>
+  <tr><td>"CLIENT: not read"</td><td>That day was never read from a browser calendar, so it may <i>look</i> free without being free. See <a href="#web">Browser calendars</a>.</td></tr>
+</table>
+<p>The line under the header lists each calendar and its state, such as <i>live from macOS Calendar</i>
+or <i>read Mon 13:55</i>.</p>
+<h3>Keyboard</h3>
+<p><kbd>←</kbd> / <kbd>→</kbd> previous / next week &nbsp; <kbd>T</kbd> this week &nbsp; <kbd>R</kbd> refresh &nbsp; <kbd>?</kbd> this help.
+The weekend toggle shows or hides Saturday and Sunday.</p>
+
+<h2 id="refresh">Refreshing</h2>
+<p>Calendars that macOS Calendar syncs (type <code>apple</code>) are always live. Browser and ICS calendars are read:</p>
+<ul>
+  <li><b>Automatically</b> every 15 minutes (configurable), in the background. A background refresh never opens windows.</li>
+  <li><b>When you press ⟳ Refresh.</b> This also opens a browser calendar that isn't open yet, in the right browser profile,
+      and reads it.</li>
+</ul>
+<p>If a read fails, the last good reading stays visible and the dashboard says how old it is.</p>
+
+<h2 id="calendars">Adding, changing and removing calendars</h2>
+<ol>
+  <li>Click <b>⚙ Calendars</b> (or choose <b>Calendars…</b> in the menu bar app).</li>
+  <li>Click <b>+ Add calendar</b> and choose the type (see below).</li>
+  <li>Give it a short <b>label</b> (it's printed on every block) and a <b>colour</b>.</li>
+  <li>Click <b>Save</b>. The new calendar is read straight away.</li>
+</ol>
+<p>In the same dialog you can edit a calendar, switch it off for a while, or remove it.
+Settings are saved in <code>config.yaml</code> in the project folder; the previous version is kept as
+<code>config.yaml.bak</code>.</p>
+
+<h2 id="types">Calendar types</h2>
+<table>
+  <tr><th>Type</th><th>Use it for</th><th>Must something be open?</th></tr>
+  <tr><td><b>Apple Calendar</b></td>
+      <td>Any calendar your Mac already syncs: Outlook for Mac / Exchange / Microsoft 365, Google, iCloud, CalDAV,
+          subscriptions. Add the account in <i>System Settings › Internet Accounts</i>, or subscribe in Calendar.app,
+          then pick it from the list.</td>
+      <td>No. Not even Calendar.app.</td></tr>
+  <tr><td><b>Web (browser tab)</b></td>
+      <td>Accounts you can only open in a browser, for example a client's Outlook on the web that you aren't allowed
+          to add to your Mac.</td>
+      <td><b>Yes, at refresh time.</b> See below.</td></tr>
+  <tr><td><b>ICS link</b></td>
+      <td>Any calendar with an <code>.ics</code> or <code>webcal://</code> link: published Outlook/Google calendars,
+          school, sports club, public holidays.</td>
+      <td>No.</td></tr>
+</table>
+
+<h2 id="web">Browser calendars (Outlook on the web)</h2>
+<p>CalWeave reads the calendar the same way a screen reader does, through the macOS Accessibility API.
+It only reads appointment times from the page; it never clicks, types or changes anything.</p>
+<h3>So that it can be read</h3>
+<ul>
+  <li>The calendar must be the <b>front tab</b> of a browser window. The window may sit behind other windows,
+      but it must <b>not be minimised</b>.</li>
+  <li>Use the <b>Work week</b> or <b>Week</b> view in Outlook. Only the days on screen are read.</li>
+  <li>To fill in next week: show next week in Outlook and press ⟳ Refresh. Days already read are remembered.</li>
+  <li>Supported browsers: Microsoft Edge, Google Chrome, Brave.</li>
+</ul>
+<h3>Settings</h3>
+<table>
+  <tr><th>Setting</th><th>What it does</th></tr>
+  <tr><td>Browser / profile</td><td>The browser and profile that is signed in to this account. Used to open the calendar when it isn't open.</td></tr>
+  <tr><td>URL</td><td>The page to open, normally <code>https://outlook.office.com/calendar/view/workweek</code>.</td></tr>
+  <tr><td>Window title filter</td><td>Only needed when several Outlook calendars are open in the same browser. Click <b>Detect open calendar windows</b> and use a part of the title that's unique to this one, such as the profile or account name.</td></tr>
+  <tr><td>Open if missing</td><td>Let ⟳ Refresh open the calendar if no matching tab is found.</td></tr>
+  <tr><td>Max age</td><td>Show a warning when the last reading is older than this many minutes.</td></tr>
+  <tr><td>Skip free</td><td>Ignore appointments marked as free.</td></tr>
+</table>
+<div class="tip">If you have more than one browser calendar, put each one in its own window (or its own browser profile),
+so each can be the front tab of a window at the same time.</div>
+
+<h2 id="menubar">Menu bar app</h2>
+<p><b>Calendar Agenda.app</b> (installed by <code>./install.sh</code> in <code>~/Applications</code>) shows the next
+appointment in the menu bar and today's agenda in its menu, with <b>Refresh now</b>, <b>Open week view</b>,
+<b>Calendars…</b>, <b>Help</b> and <b>Open at login</b>. It also runs the dashboard server, so the week view is
+always available at <a href="/">http://127.0.0.1:8765</a>. It has no Dock icon.</p>
+<p>It starts at every login and restarts if it crashes, but not after you choose <b>Quit</b>.
+Switch off <b>Open at login</b> in its menu to stop it starting at login.</p>
+
+<h2 id="permissions">Permissions</h2>
+<p>macOS asks once for each permission. They are given to <b>Calendar Agenda</b>:</p>
+<table>
+  <tr><th>Permission</th><th>Needed for</th><th>Where</th></tr>
+  <tr><td>Calendars (full access)</td><td>Apple Calendar calendars</td><td>System Settings › Privacy &amp; Security › Calendars</td></tr>
+  <tr><td>Accessibility</td><td>Browser calendars</td><td>System Settings › Privacy &amp; Security › Accessibility</td></tr>
+</table>
+<div class="warn">If you rebuild the app after changing its code, macOS treats it as a different app and refuses the old
+Accessibility permission, even though the switch still looks on. <code>./install.sh</code> notices this and asks
+you to switch it on again. If you ever see "no Accessibility permission" while the switch is on, remove
+Calendar Agenda from the list with <b>−</b>, then add it again with <b>+</b>
+(<code>~/Applications/Calendar Agenda.app</code>).</div>
+
+<h2 id="settings">General settings</h2>
+<table>
+  <tr><th>Setting</th><th>Default</th><th>What it does</th></tr>
+  <tr><td>Refresh every</td><td>15 min</td><td>Background refresh of browser and ICS calendars.</td></tr>
+  <tr><td>Day starts / ends</td><td>8 / 18</td><td>Hours always shown; the view grows to fit earlier or later appointments.</td></tr>
+  <tr><td>Skip declined</td><td>on</td><td>Hide invitations you declined.</td></tr>
+  <tr><td>Port</td><td>8765</td><td>Dashboard address <code>http://127.0.0.1:&lt;port&gt;</code>. Changing it needs a restart of the app.</td></tr>
+</table>
+
+<h2 id="privacy">Privacy and security</h2>
+<ul>
+  <li>Only start and end times, free/busy/tentative status and the calendar label are stored, in
+      <code>~/Library/Application Support/CalendarAgenda/</code>. No titles, locations, attendees or notes.</li>
+  <li>The dashboard only listens on <code>127.0.0.1</code> (this Mac), checks the Host header and needs a secret token
+      on every request, so other websites in your browser can't read it.</li>
+  <li>Nothing is sent anywhere, except downloading the ICS links you add.</li>
+</ul>
+
+<h2 id="faq">Questions</h2>
+<h3>Must all my calendar apps and windows be open?</h3>
+<p>No. Apple Calendar and ICS calendars need nothing open. Only browser calendars need their tab open, and only at the
+moment of a refresh; the rest of the time the last reading is shown.</p>
+<h3>Does it change my calendars or tell my colleagues I'm busy?</h3>
+<p>No. It's strictly read-only and local. It doesn't create busy blocks anywhere.</p>
+<h3>Why do I see an overlap that isn't a real conflict?</h3>
+<p>Often the same meeting is in two calendars, for example a client meeting that was also sent to your work address.
+Hover over the block to see what it overlaps with.</p>
+<h3>Can I use it on several Macs?</h3>
+<p>Yes. Install it on each Mac; each has its own <code>config.yaml</code> and permissions.</p>
+
+<h2 id="trouble">Troubleshooting</h2>
+<table>
+  <tr><th>Message</th><th>What to do</th></tr>
+  <tr><td>no Accessibility permission for Calendar Agenda</td>
+      <td>Switch on Calendar Agenda in System Settings › Privacy &amp; Security › Accessibility. If it is already on,
+          remove it with <b>−</b> and add it again (see <a href="#permissions">Permissions</a>).</td></tr>
+  <tr><td>… is not running / calendar not visible</td>
+      <td>Open the calendar in the browser and make it the front tab of a window that isn't minimised,
+          or press ⟳ Refresh with <i>Open if missing</i> on.</td></tr>
+  <tr><td>"not read" on some days</td>
+      <td>Show those days in Outlook on the web and press ⟳ Refresh.</td></tr>
+  <tr><td>Apple calendar missing from the list</td>
+      <td>Check that it shows in Calendar.app, and that Calendar Agenda has Calendars access (full access).</td></tr>
+  <tr><td>missing or wrong token</td>
+      <td>Reload the page.</td></tr>
+  <tr><td>The week view doesn't open</td>
+      <td>Check that Calendar Agenda is running (menu bar), or run <code>uv run calendar-agenda --open</code>.</td></tr>
+</table>
+<p>Log file: <code>~/Library/Logs/calendar-agenda.log</code>.
+Restart the app: quit it from the menu bar and open <code>~/Applications/Calendar Agenda.app</code>, or run
+<code>launchctl kickstart -k gui/$(id -u)/local.calendar-agenda.app</code>.</p>
+
+<h2 id="cli">Command line</h2>
+<p>Run these in the project folder:</p>
+<pre><code>uv run calendar-agenda --open             # open the week view
+uv run calendar-agenda                    # refresh, then print today's agenda
+uv run calendar-agenda --days 5           # print five days
+uv run calendar-agenda --list-calendars   # calendars macOS Calendar knows about
+uv run calendar-agenda-app status         # is the app installed and running?</code></pre>
+<p>More in the project's <a href="https://github.com/francoisharmse/CalWeave#readme">README on GitHub</a>.</p>
+</main>
+</div>
+</body>
+</html>

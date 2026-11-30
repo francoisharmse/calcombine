@@ -1,0 +1,34 @@
+[project]
+name = "calendar-agenda"
+version = "0.3.0"
+description = "CalWeave: one local, read-only week view of all your calendars on macOS, with double bookings highlighted"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+dependencies = [
+    "pyobjc-framework-EventKit>=10.0",           # Apple Calendar (Exchange, Google, iCloud, ...)
+    "pyobjc-framework-ApplicationServices>=10.0", # Accessibility reader for Outlook on the web
+    "pyobjc-framework-Cocoa>=10.0",
+    "PyYAML>=6.0",
+    "rumps>=0.4.0",                               # menu bar app
+    "icalendar>=7.3.2",
+    "recurring-ical-events>=3.8.2",
+]
+
+[project.urls]
+Homepage = "https://github.com/francoisharmse/CalWeave"
+Issues = "https://github.com/francoisharmse/CalWeave/issues"
+
+[project.scripts]
+calendar-agenda = "calendar_agenda:main"
+calendar-agenda-menubar = "menubar:main"
+outlook-web-read = "outlook_web_reader:main"
+calendar-agenda-app = "macapp:main"
+
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+py-modules = ["calendar_agenda", "menubar", "outlook_web_reader", "server", "macapp"]

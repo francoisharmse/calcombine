@@ -1,0 +1,71 @@
+# CalWeave / Calendar Agenda - example configuration.
+# install.sh copies this file to config.yaml (which is git-ignored, it is yours).
+# Edit config.yaml here or in the dashboard: uv run calendar-agenda --open > Calendars.
+# Saving from the dashboard rewrites config.yaml (comments are not kept; a backup goes to config.yaml.bak).
+#
+# calendars[].type:
+#   apple = a calendar macOS Calendar already syncs (Exchange, Microsoft 365, Google, iCloud, CalDAV,
+#           subscriptions). Matched by title + account, or by id. List them with:
+#             uv run calendar-agenda --list-calendars
+#   web   = read from an open browser tab (Outlook on the web) via the macOS Accessibility API.
+#           For accounts you can only open in a browser.
+#   ics   = an .ics / webcal:// link, downloaded directly.
+#
+# label:     short name shown on every block (keep it short: WORK, CLIENT, HOME, ...)
+# color:     #RRGGBB
+# skip_free: ignore events marked "free" (default: true for web/ics, false for apple)
+
+calendars:
+# Work calendar from Outlook for Mac / Microsoft 365, added to the Mac's Internet Accounts.
+- label: WORK
+  type: apple
+  color: '#D83B01'
+  title: Calendar                       # calendar name as shown in Calendar.app
+  account: you@example-company.com      # account name as shown by --list-calendars
+  skip_free: false
+
+# Personal Google calendar, added in System Settings > Internet Accounts.
+- label: PERSONAL
+  type: apple
+  color: '#107C10'
+  title: you@gmail.com
+  account: Google                       # as shown by --list-calendars
+  skip_free: false
+
+# Client calendar you can only open in Outlook on the web (Microsoft Edge).
+- label: CLIENT
+  type: web
+  color: '#0078D4'
+  browser: edge                         # edge | chrome | brave
+  url: https://outlook.office.com/calendar/view/workweek
+  profile_directory: Profile 1          # browser profile signed in to that account (used to open it)
+  window_title_contains: null           # only needed with several Outlook calendars open at once
+  open_if_missing: true                 # the Refresh button opens the URL if the tab isn't found
+  max_age_minutes: 120                  # warn when the last reading is older than this
+  skip_free: true
+
+# A second client, also in the browser but in another Chrome profile.
+# - label: CLIENT B
+#   type: web
+#   color: '#8764B8'
+#   browser: chrome
+#   url: https://outlook.office.com/calendar/view/workweek
+#   profile_directory: Profile 2
+#   window_title_contains: Client B     # part of the window title unique to this calendar
+#   open_if_missing: true
+#   max_age_minutes: 120
+#   skip_free: true
+
+# Any calendar that offers an .ics / webcal link (sports club, school, public holidays, ...).
+# - label: HOLIDAYS
+#   type: ics
+#   color: '#5C5C5C'
+#   url: https://example.com/holidays.ics
+#   skip_free: false
+
+refresh_minutes: 15     # background refresh of web/ics calendars (never opens windows)
+day_start_hour: 8       # week view shows at least these hours; it grows to fit earlier/later events
+day_end_hour: 18
+skip_declined: true     # hide invitations you declined
+port: 8765              # dashboard: http://127.0.0.1:8765
+backend: auto           # apple calendars: auto | eventkit | applescript
