@@ -205,12 +205,24 @@ When you run commands from a terminal, the *terminal app* needs the permissions 
 ```bash
 brew upgrade calweave                          # update; the app picks it up at the next login or restart
 launchctl kickstart -k gui/$(id -u)/local.calendar-agenda.app   # restart it now
+```
 
+To uninstall, in this order (`brew uninstall` alone leaves the app and login item behind):
+
+```bash
 calweave-app uninstall --remove-app            # stop the app, remove the login item and the .app
 brew uninstall calweave                        # remove the brew package
 ```
-Your `config.yaml` and the cached data in
-`~/Library/Application Support/CalendarAgenda/` are left alone; delete them yourself if you want.
+
+Both steps leave your personal data alone. For a complete wipe also remove:
+
+```bash
+rm -rf ~/Library/Application\ Support/CalendarAgenda   # your config.yaml and cached calendar data
+rm ~/Library/Logs/calendar-agenda.log                  # the log file
+```
+
+The CalWeave entries under System Settings › Privacy & Security (Calendars, Accessibility) become inert
+once the app is gone; remove them there if you want.
 
 ## Troubleshooting
 | Problem | Fix |
