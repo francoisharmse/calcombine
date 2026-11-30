@@ -160,7 +160,7 @@ class Handler(BaseHTTPRequestHandler):
         cfg = self.server.config()
         today = dt.date.today()
         start = dt.date.fromisoformat(q["start"]) if q.get("start") else today - dt.timedelta(days=today.weekday())
-        days = max(1, min(int(q.get("days") or 7), 14))
+        days = max(1, min(int(q.get("days") or 7), 42))  # 42: a month view can span 6 weeks
         out = ca.build_agenda(cfg, start, days).to_json()
         out["settings"] = {"day_start_hour": cfg.day_start_hour, "day_end_hour": cfg.day_end_hour,
                            "refresh_minutes": cfg.refresh_minutes}

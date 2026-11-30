@@ -13,6 +13,7 @@ Requirements:
 """
 from __future__ import annotations
 
+import calendar
 import datetime as dt
 import json
 import os
@@ -46,6 +47,15 @@ EVENT_RE = re.compile(
     rf"(?:(?P<m1>{_MONTH_RE})\s+(?P<d1>\d{{1,2}}),?\s+(?P<y1>\d{{4}})|(?P<d2>\d{{1,2}})\s+(?P<m2>{_MONTH_RE}),?\s+(?P<y2>\d{{4}}))",
     re.I,
 )
+# Month view labels put the date before the times: "..., Friday, December 04, 2026, 09:00 to 09:15, ..."
+EVENT_RE2 = re.compile(
+    rf",\s*(?:{_DAY_RE}),?\s+"
+    rf"(?:(?P<m1>{_MONTH_RE})\s+(?P<d1>\d{{1,2}}),?\s+(?P<y1>\d{{4}})|(?P<d2>\d{{1,2}})\s+(?P<m2>{_MONTH_RE}),?\s+(?P<y2>\d{{4}}))"
+    rf"\s*,?\s*{_T}\s+(?:to|tot|-|–)\s+{_T}",
+    re.I,
+)
+# "December 2026" heading of the month grid (and of the mini-month picker).
+MONTH_YEAR_RE = re.compile(rf"^\s*(?P<m>{_MONTH_RE})\s+(?P<y>\d{{4}})\s*$", re.I)
 STATUS_RE = re.compile(
     r",\s*(busy|tentative|free|away|working elsewhere|out of office|"
     r"bezet|voorlopig|beschikbaar|vrij|afwezig|elders aan het werk|niet op kantoor|buiten kantoor)\s*(?:,|$)",
@@ -77,6 +87,16 @@ class ReadResult:
     blocks: list[Block] = field(default_factory=list)
     days: set[dt.date] = field(default_factory=set)  # days visible in the view (even if empty)
     unparsed: int = 0
+    month_years: set[tuple[int, int]] = field(default_factory=set)  # (year, month) headings seen
+
+
+def month_grid_days(year: int, month: int) -> set[dt.date]:
+    """Every day a month grid shows: the full Mon-Sun weeks containing any day of the month."""
+    first = dt.date(year, month, 1)
+    last = dt.date(year, month, calendar.monthrange(year, month)[1])
+    start = first - dt.timedelta(days=first.weekday())
+    end = last + dt.timedelta(days=6 - last.weekday())
+    return {start + dt.timedelta(days=i) for i in range((end - start).days + 1)}
 
 
 # --------------------------------------------------------------------------- parsing (pure)
@@ -97,9 +117,13 @@ def parse_event_label(label: str) -> Block | None:
     if CANCELLED_RE.match(label):
         return None
     m = EVENT_RE.search(label)
+    off = 0
+    if not m:
+        m = EVENT_RE2.search(label)  # month view: date before times
+        off = 6
     if not m:
         return None
-    h1, mi1, h2, mi2 = (int(m.group(i)) for i in range(1, 5))
+    h1, mi1, h2, mi2 = (int(m.group(off + i)) for i in range(1, 5))
     month = MONTHS[(m.group("m1") or m.group("m2")).lower()]
     day = int(m.group("d1") or m.group("d2"))
     year = int(m.group("y1") or m.group("y2"))
@@ -195,7 +219,8 @@ def _scan_window(get, win, today: dt.date, deadline: float) -> ReadResult:
     while stack and n < 60000 and time.monotonic() < deadline:
         el = stack.pop()
         n += 1
-        if get(el, "AXRole") == "AXButton":
+        role = get(el, "AXRole")
+        if role == "AXButton":
             label = get(el, "AXDescription") or get(el, "AXTitle")
             if isinstance(label, str) and label:
                 block = parse_event_label(label)
@@ -206,8 +231,20 @@ def _scan_window(get, win, today: dt.date, deadline: float) -> ReadResult:
                 elif re.search(rf"{_T}\s+(?:to|tot)\s+{_T}", label) and not CANCELLED_RE.match(label):
                     res.unparsed += 1
                 del label  # never kept beyond this point
+        if role in ("AXButton", "AXStaticText", "AXHeading"):
+            text = get(el, "AXDescription") or get(el, "AXTitle") or get(el, "AXValue")
+            if isinstance(text, str) and (my := MONTH_YEAR_RE.match(text)):
+                res.month_years.add((int(my.group("y")), MONTHS[my.group("m").lower()]))
         stack.extend(get(el, "AXChildren") or [])
     res.days |= {b.start.date() for b in res.blocks}
+    if res.days and (max(res.days) - min(res.days)).days >= 10:
+        # a view this wide is a month grid: mark every shown day read, even the empty ones.
+        # Only expand months that contain a day we actually saw, so a mini-month picker
+        # for another month can't falsely mark days as read.
+        for y, m in res.month_years:
+            grid = month_grid_days(y, m)
+            if res.days & grid:
+                res.days |= grid
     return res
 
 
@@ -245,6 +282,7 @@ def read_browser(browser: str = "edge", window_title_contains: str | None = None
         out.blocks += res.blocks
         out.days |= res.days
         out.unparsed += res.unparsed
+        out.month_years |= res.month_years
     if not out.blocks and not out.days:
         where = f" whose title contains {window_title_contains!r}" if window_title_contains else ""
         raise CalendarNotVisible(f"no Outlook calendar found in the front tab of any {browser} window{where}")
@@ -269,7 +307,7 @@ def load_cache(path: Path) -> dict:
         return {"version": 1, "days": {}}
 
 
-def update_cache(path: Path, res: ReadResult, now: dt.datetime | None = None, keep_days: int = 31) -> dict:
+def update_cache(path: Path, res: ReadResult, now: dt.datetime | None = None, keep_days: int = 45) -> dict:
     """Replace the cached blocks of every day visible in this read; keep other days."""
     now = now or dt.datetime.now().astimezone()
     cache = load_cache(path)

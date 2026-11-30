@@ -114,7 +114,7 @@ class AgendaApp(rumps.App):
 
     def open_dashboard(self, _sender, anchor: str = ""):
         self.ensure_server()
-        subprocess.run(["open", ca.dashboard_url(self.cfg) + anchor], check=False)
+        open_dashboard_window(ca.dashboard_url(self.cfg) + anchor)
 
     def login_item(self) -> list:
         try:
@@ -136,6 +136,17 @@ class AgendaApp(rumps.App):
         sender.state = 1 if macapp.agent_installed() else 0
 
 
+def open_dashboard_window(url: str) -> None:
+    """Open the dashboard in a native window (a browser tab if pywebview isn't available)."""
+    helper = Path(__file__).resolve().parent / "webview_window.py"
+    try:
+        subprocess.Popen([sys.executable, str(helper), url],
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                         start_new_session=True)
+    except OSError:
+        subprocess.run(["open", url], check=False)
+
+
 def main() -> int:
     p = argparse.ArgumentParser(description="Menu bar agenda")
     p.add_argument("--config", type=Path, default=ca.DEFAULT_CONFIG)
@@ -149,7 +160,7 @@ def main() -> int:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except BlockingIOError:
         cfg = ca.load_config(args.config)
-        subprocess.run(["open", ca.dashboard_url(cfg)], check=False)
+        open_dashboard_window(ca.dashboard_url(cfg))
         return 0
     try:  # menu bar only: no Dock icon
         from AppKit import NSApplication, NSApplicationActivationPolicyAccessory

@@ -82,6 +82,31 @@
   .ok { color:#30d158; }
   h3 { font-size:14px; margin:22px 0 4px; }
   .row-actions button { padding:3px 8px; margin-left:4px; }
+  .seg { display:inline-flex; border:1px solid var(--line); border-radius:6px; overflow:hidden; }
+  .seg button { border:none; border-radius:0; }
+  .seg button.sel { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .mhead { padding:7px 6px; text-align:center; border-left:1px solid var(--line); background:var(--panel); font-weight:600; }
+  .mhead:first-child { border-left:none; }
+  .mcell { min-height:98px; border-left:1px solid var(--line); border-top:1px solid var(--line); padding:4px;
+           cursor:pointer; overflow:hidden; }
+  .mcell:hover { background:#26262a; }
+  .mcell.other { opacity:.4; }
+  .mcell.weekend { background:var(--panel2); }
+  .mcell.today { background:#1f2530; }
+  .mnum { font-weight:600; font-size:12px; margin-bottom:3px; }
+  .mcell.today .mnum { color:var(--accent); }
+  .mnum .mon { color:var(--muted); font-weight:400; font-size:11px; }
+  .mev { display:flex; gap:5px; align-items:baseline; border-radius:4px; padding:1px 4px; margin-bottom:2px;
+         font-size:11px; background:color-mix(in srgb, var(--c) 30%, #1c1c1e); border-left:3px solid var(--c);
+         white-space:nowrap; overflow:hidden; }
+  .mev .t { color:color-mix(in srgb, var(--c) 55%, white); font-weight:600; flex:none; }
+  .mev .l { color:#d1d1d6; overflow:hidden; text-overflow:ellipsis; }
+  .mev.tentative { border-left-style:dashed;
+                   background-image:repeating-linear-gradient(135deg, transparent 0 6px, rgba(255,255,255,.07) 6px 12px); }
+  .mev.overlap { box-shadow:0 0 0 1.5px var(--warn); }
+  .mev.past { opacity:.45; }
+  .more { color:var(--muted); font-size:10px; padding-left:4px; }
+  .miss { color:var(--warn); font-size:10px; padding-left:4px; }
 </style>
 </head>
 <body>
@@ -91,7 +116,8 @@
   <button id="todayBtn" title="This week (T)">Today</button>
   <button id="next" title="Next week (→)">▶</button>
   <span id="range"></span>
-  <label class="muted"><input type="checkbox" id="weekend"> Weekend</label>
+  <label class="muted" id="weekendWrap"><input type="checkbox" id="weekend"> Weekend</label>
+  <span class="seg"><button id="viewWeek" type="button" title="Week view (W)">Week</button><button id="viewMonth" type="button" title="Month view (M)">Month</button></span>
   <span class="spacer"></span>
   <span id="updated" class="muted"></span>
   <button id="refresh" class="primary" title="Read all calendars now (R)">⟳ Refresh</button>
@@ -180,37 +206,59 @@
   var MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
   var weekStart = mondayOf(new Date());
+  var _today = new Date();
+  var monthCursor = new Date(_today.getFullYear(), _today.getMonth(), 1);
+  var view = localStorage.getItem("agenda.view") || "week";
   var showWeekend = localStorage.getItem("agenda.weekend") === "1";
   var data = null, cfgData = null, editing = null;
   var HOUR = 52;
 
-  // ------------------------------------------------------------------ week view
+  // ------------------------------------------------------------------ week + month views
   function load() {
-    var days = showWeekend ? 7 : 5;
-    return api("/api/week?start=" + isoDate(weekStart) + "&days=" + days).then(function (j) {
-      data = j; render();
+    var start, days;
+    if (view === "month") {
+      var first = new Date(monthCursor.getFullYear(), monthCursor.getMonth(), 1);
+      var last = new Date(monthCursor.getFullYear(), monthCursor.getMonth() + 1, 0);
+      start = mondayOf(first);
+      days = Math.ceil(((last - start) / 86400000 + 1) / 7) * 7;
+    } else {
+      start = weekStart;
+      days = showWeekend ? 7 : 5;
+    }
+    return api("/api/week?start=" + isoDate(start) + "&days=" + days).then(function (j) {
+      data = j;
+      if (view === "month") renderMonth(); else renderWeek();
     }).catch(function (e) {
       $("#notices").replaceChildren(el("div", { class: "notice error", text: "Could not load the agenda: " + e.message }));
     });
   }
 
-  function render() {
-    var start = parseDay(data.start), ndays = data.days, now = new Date();
-    var end = addDays(start, ndays - 1);
-    $("#range").textContent = start.getDate() + " " + MON[start.getMonth()] + " – " + end.getDate() + " " + MON[end.getMonth()] + " " + end.getFullYear();
-    if (data.last_refresh && data.last_refresh.at) $("#updated").textContent = "Read " + hm(new Date(data.last_refresh.at));
+  function setView(v) {
+    view = v;
+    localStorage.setItem("agenda.view", v);
+    $("#viewWeek").classList.toggle("sel", v === "week");
+    $("#viewMonth").classList.toggle("sel", v === "month");
+    $("#weekendWrap").style.display = v === "month" ? "none" : "";
+    load();
+  }
 
-    // notices
+  function renderMeta() {
+    if (data.last_refresh && data.last_refresh.at) $("#updated").textContent = "Read " + hm(new Date(data.last_refresh.at));
     var N = $("#notices"); N.replaceChildren();
     var conflicts = data.events.filter(function (e) { return e.overlap; }).length;
     if (conflicts) N.append(el("div", { class: "notice conflict", text: "⚠ " + conflicts + " appointments overlap in this view. Check for double bookings." }));
     data.notices.forEach(function (n) { N.append(el("div", { class: "notice", text: n })); });
-
-    // legend
     var L = $("#legend"); L.replaceChildren();
     data.sources.filter(function (s) { return s.enabled; }).forEach(function (s) {
       L.append(el("span", { title: TYPE_NAMES[s.type] }, el("span", { class: "chip", style: "background:" + s.color }), s.label + " · " + s.status));
     });
+  }
+
+  function renderWeek() {
+    var start = parseDay(data.start), ndays = data.days, now = new Date();
+    var end = addDays(start, ndays - 1);
+    $("#range").textContent = start.getDate() + " " + MON[start.getMonth()] + " – " + end.getDate() + " " + MON[end.getMonth()] + " " + end.getFullYear();
+    renderMeta();
 
     // split events into per-day segments
     var segs = [], h0 = data.settings.day_start_hour, h1 = data.settings.day_end_hour;
@@ -283,6 +331,63 @@
     });
     flush();
     return out;
+  }
+
+  // ------------------------------------------------------------------ month view
+  var WD = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+  var MMAX = 4;  // event rows shown per day before "+N more"
+
+  function renderMonth() {
+    var start = parseDay(data.start), ndays = data.days, now = new Date();
+    var todayIso = isoDate(now);
+    $("#range").textContent = MON[monthCursor.getMonth()] + " " + monthCursor.getFullYear();
+    renderMeta();
+
+    // clip every event to each day it touches
+    var segs = [];
+    data.events.forEach(function (e) {
+      var es = new Date(e.start), ee = new Date(e.end);
+      for (var i = 0; i < ndays; i++) {
+        var ds = addDays(start, i), de = addDays(start, i + 1);
+        var s = es > ds ? es : ds, t = ee < de ? ee : de;
+        if (s < t || (+es === +ee && es >= ds && es < de)) segs.push({ ev: e, day: i, s: s, e: t });
+      }
+    });
+
+    var G = $("#grid"); G.replaceChildren();
+    G.style.gridTemplateColumns = "repeat(7, minmax(110px, 1fr))";
+    WD.forEach(function (d) { G.append(el("div", { class: "mhead", text: d })); });
+
+    for (var i = 0; i < ndays; i++) {
+      (function (i) {
+        var day = addDays(start, i), dayIso = isoDate(day);
+        var cls = "mcell" + (day.getDay() % 6 === 0 ? " weekend" : "") +
+                  (dayIso === todayIso ? " today" : "") +
+                  (day.getMonth() !== monthCursor.getMonth() ? " other" : "");
+        var cell = el("div", { class: cls, onclick: function () {
+          weekStart = mondayOf(day); setView("week");
+        } });
+        cell.append(el("div", { class: "mnum" }, day.getDate(),
+          day.getDate() === 1 ? el("span", { class: "mon", text: " " + MON[day.getMonth()] }) : null));
+
+        var miss = data.missing[dayIso];
+        if (miss && miss.length) cell.append(el("div", { class: "miss", text: miss.join(", ") + ": not read" }));
+
+        var daySegs = segs.filter(function (x) { return x.day === i; })
+                          .sort(function (a, b) { return a.s - b.s || a.e - b.e; });
+        daySegs.slice(0, MMAX).forEach(function (x) {
+          var cls2 = "mev" + (x.ev.tentative ? " tentative" : "") + (x.ev.overlap ? " overlap" : "");
+          var es = new Date(x.ev.start), ee = new Date(x.ev.end);
+          if (ee <= now) cls2 += " past";
+          var tip = x.ev.label + "  " + hm(es) + "–" + hm(ee) + (x.ev.tentative ? " (tentative)" : "") +
+                    (x.ev.overlap ? "\nOverlaps: " + x.ev.overlaps_with.join(", ") : "");
+          cell.append(el("div", { class: cls2, title: tip, style: "--c:" + x.ev.color },
+            el("span", { class: "t", text: hm(x.s) }), el("span", { class: "l", text: x.ev.label })));
+        });
+        if (daySegs.length > MMAX) cell.append(el("div", { class: "more", text: "+" + (daySegs.length - MMAX) + " more" }));
+        G.append(cell);
+      })(i);
+    }
   }
 
   function refresh() {
@@ -478,9 +583,20 @@
   };
 
   // ------------------------------------------------------------------ wiring
-  $("#prev").onclick = function () { weekStart = addDays(weekStart, -7); load(); };
-  $("#next").onclick = function () { weekStart = addDays(weekStart, 7); load(); };
-  $("#todayBtn").onclick = function () { weekStart = mondayOf(new Date()); load(); };
+  function step(dir) {
+    if (view === "month") monthCursor = new Date(monthCursor.getFullYear(), monthCursor.getMonth() + dir, 1);
+    else weekStart = addDays(weekStart, 7 * dir);
+    load();
+  }
+  $("#prev").onclick = function () { step(-1); };
+  $("#next").onclick = function () { step(1); };
+  $("#todayBtn").onclick = function () {
+    var n = new Date();
+    weekStart = mondayOf(n); monthCursor = new Date(n.getFullYear(), n.getMonth(), 1);
+    load();
+  };
+  $("#viewWeek").onclick = function () { setView("week"); };
+  $("#viewMonth").onclick = function () { setView("month"); };
   $("#weekend").checked = showWeekend;
   $("#weekend").onchange = function (e) { showWeekend = e.target.checked; localStorage.setItem("agenda.weekend", showWeekend ? "1" : "0"); load(); };
   $("#refresh").onclick = refresh;
@@ -493,8 +609,13 @@
     else if (e.key === "ArrowRight") $("#next").click();
     else if (e.key === "t" || e.key === "T") $("#todayBtn").click();
     else if (e.key === "r" || e.key === "R") refresh();
+    else if (e.key === "w" || e.key === "W") setView("week");
+    else if (e.key === "m" || e.key === "M") setView("month");
     else if (e.key === "?") window.open("/help", "_blank");
   });
+  $("#viewWeek").classList.toggle("sel", view === "week");
+  $("#viewMonth").classList.toggle("sel", view === "month");
+  if (view === "month") $("#weekendWrap").style.display = "none";
   load().then(function () {
     if (location.hash === "#calendars" || location.hash === "#add") {
       openSettings();
