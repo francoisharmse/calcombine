@@ -22,9 +22,13 @@ Homepage = "https://github.com/francoisharmse/CalWeave"
 Issues = "https://github.com/francoisharmse/CalWeave/issues"
 
 [project.scripts]
+calweave = "calendar_agenda:main"
+calweave-menubar = "menubar:main"
+calweave-app = "macapp:main"
+outlook-web-read = "outlook_web_reader:main"
+# pre-rename names kept as aliases
 calendar-agenda = "calendar_agenda:main"
 calendar-agenda-menubar = "menubar:main"
-outlook-web-read = "outlook_web_reader:main"
 calendar-agenda-app = "macapp:main"
 
 [build-system]
