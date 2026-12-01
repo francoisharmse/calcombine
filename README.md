@@ -71,7 +71,8 @@ calweave-app install
 - This repository is its own Homebrew tap. The tap needs the URL because the repository isn't named
   `homebrew-…`; always use the full name `francoisharmse/calweave/calweave` so brew trusts the formula.
 - `brew install` downloads a prebuilt bottle (no compiler or Command Line Tools needed) with Python and
-  all dependencies included.
+  all dependencies included. Bottles are built for Apple silicon on macOS 15 or later; on other Macs, or
+  for a release whose bottle is not published yet, brew builds from source (needs the Command Line Tools).
 - `calweave-app install` builds **~/Applications/CalWeave.app**, starts it, and registers it to start at
   every login. Running it again is safe: an unchanged app is not rebuilt, so permissions are kept.
 
@@ -163,6 +164,14 @@ prefixed with ⚠ when an upcoming appointment overlaps another one. The menu li
 **Refresh now**, **Open week view**, **Calendars…**, **Help**, **Open at login** and **Quit**.
 
 The app starts at login and is restarted if it crashes, but not after **Quit**. It has no Dock icon.
+
+The week view opens in its own window, separate from the menu bar:
+- **Closing the window** ends the window process and frees its memory. The menu bar, the dashboard server
+  and the background refresh keep running; **Open week view** opens a fresh window.
+- **Quit** (or Cmd-Q, logging out, or `calweave-app uninstall`) also closes the window. The window closes
+  by itself if the menu bar app stops for any other reason, so no orphaned window is left behind.
+- **Calendars…** and **Help** jump to that page in the window if it is already open, or open it there.
+- Only one window is open at a time; choosing **Open week view** again brings it to the front.
 
 ## Configuration file
 `config.yaml` (git-ignored: it's yours) is normally edited through the dashboard. See

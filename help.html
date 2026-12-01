@@ -167,6 +167,11 @@ appointment in the menu bar and today's agenda in its menu, with <b>Refresh now<
 always available at <a href="/">http://127.0.0.1:8765</a>. It has no Dock icon.</p>
 <p>It starts at every login and restarts if it crashes, but not after you choose <b>Quit</b>.
 Switch off <b>Open at login</b> in its menu to stop it starting at login.</p>
+<p>The week view opens in its own window. <b>Closing the window</b> ends it and frees its memory; the menu bar,
+the server and the background refresh keep running, and <b>Open week view</b> opens a fresh window.
+<b>Quit</b> (or Cmd-Q or logging out) also closes the window, and the window closes by itself if the menu bar
+app stops for any other reason. <b>Calendars…</b> and <b>Help</b> jump to that page in an open window. Only one
+window is open at a time.</p>
 
 <h2 id="permissions">Permissions</h2>
 <p>macOS asks once for each permission. They are given to <b>CalWeave</b>:</p>
