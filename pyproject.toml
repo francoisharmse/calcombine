@@ -18,8 +18,8 @@ dependencies = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/francoisharmse/CalWeave"
-Issues = "https://github.com/francoisharmse/CalWeave/issues"
+Homepage = "https://github.com/francoisharmse/calweave"
+Issues = "https://github.com/francoisharmse/calweave/issues"
 
 [project.scripts]
 calweave = "calendar_agenda:main"

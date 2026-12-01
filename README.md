@@ -266,7 +266,7 @@ Accessibility permissions — and the menu bar ownership — to CalWeave rather 
 ## Development
 ```bash
 git clone https://github.com/francoisharmse/calweave.git
-cd calcombine
+cd calweave
 brew install uv
 uv sync                                   # create .venv
 uv run calendar-agenda --serve            # dashboard in the foreground
