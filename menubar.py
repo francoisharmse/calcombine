@@ -15,6 +15,8 @@ import fcntl
 import os
 import subprocess
 import sys
+import threading
+import time
 from pathlib import Path
 
 import rumps
@@ -137,14 +139,32 @@ class AgendaApp(rumps.App):
         sender.state = 1 if macapp.agent_installed() else 0
 
 
+def _activate_process_when_ready(pid: int) -> None:
+    def activate() -> None:
+        try:
+            from AppKit import (NSApplicationActivateAllWindows, NSApplicationActivateIgnoringOtherApps,
+                                NSRunningApplication)
+            options = NSApplicationActivateAllWindows | NSApplicationActivateIgnoringOtherApps
+            for _ in range(10):
+                app = NSRunningApplication.runningApplicationWithProcessIdentifier_(pid)
+                if app is not None and app.activateWithOptions_(options):
+                    return
+                time.sleep(0.2)
+        except Exception:
+            pass
+
+    threading.Thread(target=activate, daemon=True).start()
+
+
 def open_dashboard_window(url: str) -> None:
     """Open the dashboard in a native window (a browser tab if pywebview isn't available)."""
     helper = Path(__file__).resolve().parent / "webview_window.py"
     python = os.environ.get("CALWEAVE_PYTHON") or sys.executable
     try:
-        subprocess.Popen([python, str(helper), url],
-                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                         start_new_session=True)
+        process = subprocess.Popen([python, str(helper), url],
+                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                   start_new_session=True)
+        _activate_process_when_ready(process.pid)
     except OSError:
         subprocess.run(["open", url], check=False)
 
