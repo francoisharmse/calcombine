@@ -55,15 +55,37 @@ http://127.0.0.1:8765.
 - For browser calendars: Microsoft Edge, Google Chrome or Brave.
 
 ## Install
+One line in Terminal:
 ```bash
-brew install francoisharmse/tap/calweave
+curl -fsSL https://raw.githubusercontent.com/francoisharmse/calweave/main/bootstrap.sh | bash
+```
+
+The script ([bootstrap.sh](bootstrap.sh)) runs the same three commands you can also type yourself:
+
+```bash
+brew tap francoisharmse/calweave https://github.com/francoisharmse/calweave
+brew install francoisharmse/calweave/calweave
 calweave-app install
 ```
 
+- This repository is its own Homebrew tap. The tap needs the URL because the repository isn't named
+  `homebrew-…`; always use the full name `francoisharmse/calweave/calweave` so brew trusts the formula.
 - `brew install` downloads a prebuilt bottle (no compiler or Command Line Tools needed) with Python and
   all dependencies included.
 - `calweave-app install` builds **~/Applications/CalWeave.app**, starts it, and registers it to start at
-  every login.
+  every login. Running it again is safe: an unchanged app is not rebuilt, so permissions are kept.
+
+### Moving from francoisharmse/tap
+Earlier versions came from the `francoisharmse/tap` tap. Switch once; the app does not need to be rebuilt
+and keeps its permissions:
+
+```bash
+brew uninstall calweave
+brew untap francoisharmse/tap                  # skip if you installed other formulas from it
+curl -fsSL https://raw.githubusercontent.com/francoisharmse/calweave/main/bootstrap.sh | bash
+```
+
+The install line also does the first two steps for you when it finds the old tap.
 
 Then open the week view from the menu bar (**Open week view**) or with:
 ```bash
@@ -91,7 +113,7 @@ If CalWeave isn't in the Accessibility list, click **+** and add `~/Applications
 
 The app is ad-hoc signed on your Mac, but its contents never change once installed — not even when you
 upgrade CalWeave with brew — so macOS keeps recognising it and these permissions are granted exactly once.
-If you ever rebuild the app yourself from source and macOS stops recognising it, remove the stale entry
+If you ever build the app yourself from a source checkout and macOS stops recognising it, remove the stale entry
 from the Accessibility list with **−** and grant it again.
 
 ## Adding calendars
@@ -203,22 +225,31 @@ The commands are on your PATH after `brew install` (the old `calendar-agenda*` n
 | `calweave --list-calendars` | Calendars macOS Calendar knows about (for `title`/`account`) |
 | `calweave --serve` | Run the dashboard server in the foreground |
 | `calweave-menubar` | Run the menu bar app from the terminal |
-| `calweave-app install \| build \| status \| uninstall` | Manage CalWeave.app |
+| `calweave-app install \| ensure \| build \| status \| uninstall` | Manage CalWeave.app (`ensure` leaves an up-to-date running app alone) |
 | `outlook-web-read` | Test the browser reader (prints times only) |
 
 When you run commands from a terminal, the *terminal app* needs the permissions above, not CalWeave.
 
 ## Updating and uninstalling
+Run the install line again; it upgrades the package and restarts the app:
+
 ```bash
-brew upgrade calweave                          # update; the app picks it up at the next login or restart
+curl -fsSL https://raw.githubusercontent.com/francoisharmse/calweave/main/bootstrap.sh | bash
+```
+
+Or by hand:
+
+```bash
+brew upgrade francoisharmse/calweave/calweave  # update; the app picks it up at the next login or restart
 launchctl kickstart -k gui/$(id -u)/local.calendar-agenda.app   # restart it now
 ```
 
 To uninstall, in this order (`brew uninstall` alone leaves the app and login item behind):
 
 ```bash
-calweave-app uninstall --remove-app            # stop the app, remove the login item and the .app
-brew uninstall calweave                        # remove the brew package
+calweave-app uninstall --remove-app            # stop the app and its window, remove the login item and the .app
+brew uninstall francoisharmse/calweave/calweave # remove the brew package
+brew untap francoisharmse/calweave             # remove the tap
 ```
 
 Both steps leave your personal data alone. For a complete wipe also remove:
@@ -254,7 +285,9 @@ once the app is gone; remove them there if you want.
 | `help.html` | Built-in help page (`/help`) |
 | `menubar.py` | Menu bar app (rumps); also hosts the dashboard server |
 | `macapp.py` | Builds `CalWeave.app` (native launcher, icon, Info.plist, ad-hoc signature) and its login agent |
-| `install.sh`, `uninstall.sh` | Set up / remove everything |
+| `install.sh`, `uninstall.sh` | Set up / remove everything from a source checkout |
+| `bootstrap.sh` | One-line install and update with Homebrew |
+| `Formula/calweave.rb` | Homebrew formula (this repository is its own tap) |
 | `config.example.yaml` | Example configuration |
 
 The app is a small universal binary that embeds the Python interpreter in-process and runs `menubar.py
@@ -283,6 +316,10 @@ uv add <package>                          # add a dependency (updates pyproject.
 `.python-version` pins the interpreter and `uv.lock` pins the dependencies. After changing code that the app
 runs, restart the app (`launchctl kickstart -k gui/$(id -u)/local.calendar-agenda.app`). Rebuilding the
 app (`uv run calendar-agenda-app install`) is only needed when `macapp.py` changes.
+
+Tests: `uv run pytest`. Releases: bump `version` in `pyproject.toml`, then push a matching tag
+(`git tag v0.0.14 && git push origin v0.0.14`). `.github/workflows/release.yml` runs the tests, builds the
+bottle, creates the GitHub release with it and commits the updated `Formula/calweave.rb` to `main`.
 
 Issues and pull requests are welcome: https://github.com/francoisharmse/calweave/issues
 

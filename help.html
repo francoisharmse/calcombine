@@ -59,6 +59,7 @@
   <a href="#settings">General settings</a>
   <a href="#privacy">Privacy</a>
   <a href="#faq">Questions</a>
+  <a href="#install">Install, update, uninstall</a>
   <a href="#trouble">Troubleshooting</a>
   <a href="#cli">Command line</a>
 </nav>
@@ -211,6 +212,29 @@ moment of a refresh; the rest of the time the last reading is shown.</p>
 Hover over the block to see what it overlaps with.</p>
 <h3>Can I use it on several Macs?</h3>
 <p>Yes. Install it on each Mac; each has its own <code>config.yaml</code> and permissions.</p>
+
+<h2 id="install">Install, update and uninstall</h2>
+<p>Install or update with one line in Terminal (needs <a href="https://brew.sh">Homebrew</a>):</p>
+<pre><code>curl -fsSL https://raw.githubusercontent.com/francoisharmse/calweave/main/bootstrap.sh | bash</code></pre>
+<p>It does the same as these three commands:</p>
+<pre><code>brew tap francoisharmse/calweave https://github.com/francoisharmse/calweave
+brew install francoisharmse/calweave/calweave
+calweave-app install</code></pre>
+<p>Running it again upgrades CalWeave and restarts the app. The app is only rebuilt when it really changes,
+so your permissions are kept. To update by hand: <code>brew upgrade francoisharmse/calweave/calweave</code>, then
+<code>launchctl kickstart -k gui/$(id -u)/local.calendar-agenda.app</code>.</p>
+<h3>Moving from francoisharmse/tap</h3>
+<p>Older versions came from the <code>francoisharmse/tap</code> tap. Switch once; the app is not rebuilt and keeps its
+permissions (the install line also does the first two steps for you):</p>
+<pre><code>brew uninstall calweave
+brew untap francoisharmse/tap
+curl -fsSL https://raw.githubusercontent.com/francoisharmse/calweave/main/bootstrap.sh | bash</code></pre>
+<h3>Uninstall</h3>
+<pre><code>calweave-app uninstall --remove-app             # stop the app and its window, remove the login item and the app
+brew uninstall francoisharmse/calweave/calweave
+brew untap francoisharmse/calweave</code></pre>
+<p>Your settings and cached data stay in <code>~/Library/Application Support/CalendarAgenda/</code>; delete that folder
+for a complete wipe.</p>
 
 <h2 id="trouble">Troubleshooting</h2>
 <table>

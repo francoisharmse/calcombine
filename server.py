@@ -54,7 +54,7 @@ class AgendaServer(ThreadingHTTPServer):
     def __init__(self, cfg_path: Path, port: int):
         super().__init__(("127.0.0.1", port), Handler)
         self.cfg_path = cfg_path
-        self.port = port
+        self.port = self.server_address[1]  # the real port when port=0 (tests)
         self.token = load_token()  # required on every /api call (blocks other websites)
         self.last_refresh: dict = {}
         self.wake = threading.Event()
@@ -101,10 +101,21 @@ class Handler(BaseHTTPRequestHandler):
         return secrets.compare_digest(self.headers.get("X-Agenda-Token", ""), self.server.token)
 
     def _body(self) -> dict:
-        n = int(self.headers.get("Content-Length") or 0)
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            raise ca.ConfigError("bad Content-Length")
+        if n < 0:  # rfile.read(-1) would block this thread until the client hangs up
+            raise ca.ConfigError("bad Content-Length")
         if n > MAX_BODY:
             raise ca.ConfigError("request too large")
-        return json.loads(self.rfile.read(n) or b"{}")
+        try:
+            data = json.loads(self.rfile.read(n) or b"{}")
+        except ValueError:  # includes UnicodeDecodeError
+            raise ca.ConfigError("request body is not valid JSON")
+        if not isinstance(data, dict):
+            raise ca.ConfigError("request body must be a JSON object")
+        return data
 
     def _guard(self) -> bool:
         if not self._host_ok():

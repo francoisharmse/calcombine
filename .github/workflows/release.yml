@@ -1,16 +1,213 @@
 name: Release
 
+# One workflow, GITHUB_TOKEN only.
+#   push / pull request to main: test
+#   v* tag:                      test -> prepare -> bottle -> publish
+# publish creates the GitHub release in this repository with the bottles and commits
+# the updated Formula/calweave.rb (url, sha256, bottle block) to main. This repository
+# is its own Homebrew tap: brew tap francoisharmse/calweave <this repo URL>.
+
 on:
   push:
+    branches: [main]
     tags: ["v*"]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  TAP: francoisharmse/calweave
+  FORMULA: francoisharmse/calweave/calweave
+  HOMEBREW_NO_AUTO_UPDATE: "1"
+  HOMEBREW_NO_INSTALL_CLEANUP: "1"
 
 jobs:
-  trigger-bottle:
-    runs-on: ubuntu-latest
+  test:
+    runs-on: macos-15
     steps:
-      - name: Trigger tap bottle build
-        env:
-          GH_TOKEN: ${{ secrets.TAP_DISPATCH_TOKEN }}
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+
+      - name: Install dependencies
+        run: uv sync --frozen
+
+      - name: Run tests
+        run: uv run pytest
+
+      - name: Check formula syntax
+        run: ruby -c Formula/calweave.rb
+
+  prepare:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: test
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.ver.outputs.tag }}
+      ver: ${{ steps.ver.outputs.ver }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check tag matches pyproject.toml
+        id: ver
         run: |
-          gh api repos/francoisharmse/homebrew-tap/actions/workflows/bottle.yml/dispatches \
-            -f ref=main -f "inputs[version]=${{ github.ref_name }}"
+          TAG="${GITHUB_REF_NAME}"
+          VER="${TAG#v}"
+          PY_VER=$(sed -n 's/^version = "\(.*\)"$/\1/p' pyproject.toml | head -n 1)
+          if [ "$VER" != "$PY_VER" ]; then
+            echo "::error::tag $TAG does not match pyproject.toml version '$PY_VER'"
+            exit 1
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "ver=$VER" >> "$GITHUB_OUTPUT"
+
+      - name: Point formula at the tag tarball
+        env:
+          TAG: ${{ steps.ver.outputs.tag }}
+        run: |
+          URL="https://github.com/${GITHUB_REPOSITORY}/archive/refs/tags/${TAG}.tar.gz"
+          SHA=$(curl -fsSL "$URL" | shasum -a 256 | cut -d' ' -f1)
+          if ! printf '%s' "$SHA" | grep -qE '^[0-9a-f]{64}$'; then
+            echo "::error::could not compute sha256 of $URL"
+            exit 1
+          fi
+          python3 - "$URL" "$SHA" <<'PYEOF'
+          import re, sys
+          url, sha = sys.argv[1], sys.argv[2]
+          path = "Formula/calweave.rb"
+          s = open(path).read()
+          s, n_url = re.subn(r'^(  url ")[^"]+(")', lambda m: m.group(1) + url + m.group(2), s, count=1, flags=re.M)
+          s, n_sha = re.subn(r'^(  sha256 ")[0-9a-f]{64}(")', lambda m: m.group(1) + sha + m.group(2), s, count=1, flags=re.M)
+          if n_url != 1 or n_sha != 1:
+              sys.exit("formula rewrite did not land; refusing to continue")
+          open(path, "w").write(s)
+          PYEOF
+          ruby -c Formula/calweave.rb
+          sed -n '1,20p' Formula/calweave.rb
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: formula
+          path: Formula/calweave.rb
+
+  bottle:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: prepare
+    strategy:
+      fail-fast: true
+      matrix:
+        # oldest arm64 runner: bottles built on an older macOS pour on newer ones.
+        # Add macos-15-intel here for an Intel bottle (Intel builds from source otherwise).
+        os: [macos-15]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: formula
+          path: prepared
+
+      - name: Set up a local tap with the prepared formula
+        run: |
+          brew tap-new --no-git "$TAP"
+          cp prepared/calweave.rb "$(brew --repository "$TAP")/Formula/calweave.rb"
+          brew trust "$TAP"
+
+      - name: Build bottle
+        env:
+          TAG: ${{ needs.prepare.outputs.tag }}
+        run: |
+          brew install --build-bottle "$FORMULA"
+          brew bottle --json --root-url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}" "$FORMULA"
+          # brew writes the local file with a double dash; the JSON names the file users download
+          for json in *.bottle.json; do
+            jq -r '.[].bottle.tags[] | "\(.local_filename) \(.filename)"' "$json" | while read -r local remote; do
+              if [ "$local" != "$remote" ]; then mv "$local" "$remote"; fi
+            done
+          done
+          ls -l *.bottle*
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bottle-${{ matrix.os }}
+          path: |
+            *.bottle.json
+            *.bottle*.tar.gz
+
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [prepare, bottle]
+    runs-on: macos-15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: formula
+          path: prepared
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: bottle-*
+          path: bottles
+          merge-multiple: true
+
+      - name: Write bottle block into the formula
+        run: |
+          brew tap-new --no-git "$TAP"
+          TAP_DIR="$(brew --repository "$TAP")"
+          cp prepared/calweave.rb "$TAP_DIR/Formula/calweave.rb"
+          brew trust "$TAP"
+          brew bottle --merge --write --no-commit bottles/*.bottle.json
+          ruby -c "$TAP_DIR/Formula/calweave.rb"
+          brew readall "$TAP"
+          brew audit --formula "$FORMULA" || echo "::warning::brew audit reported problems"
+          cp "$TAP_DIR/Formula/calweave.rb" /tmp/calweave.rb.final
+          sed -n '/bottle do/,/^  end/p' /tmp/calweave.rb.final
+
+      - name: Create GitHub release with the bottles
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" bottles/*.bottle*.tar.gz --clobber
+          else
+            gh release create "$TAG" bottles/*.bottle*.tar.gz --verify-tag --title "$TAG" --generate-notes
+          fi
+
+      - name: Commit formula to main
+        env:
+          VER: ${{ needs.prepare.outputs.ver }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # the formula is fully generated: reset to the latest main, overwrite it, retry on push races
+          for i in 1 2 3 4 5 6; do
+            git fetch origin main
+            git reset --hard origin/main
+            cp /tmp/calweave.rb.final Formula/calweave.rb
+            git add Formula/calweave.rb
+            if git diff --cached --quiet; then
+              echo "Formula already up to date on main"
+              exit 0
+            fi
+            git commit -m "calweave $VER: update formula and bottles"
+            if git push origin HEAD:main; then
+              exit 0
+            fi
+            echo "push raced, retrying (attempt $i)"
+            sleep $((i * 5))
+          done
+          echo "::error::failed to push the formula after retries"
+          exit 1
