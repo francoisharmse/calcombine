@@ -311,6 +311,7 @@ Accessibility permissions — and the menu bar ownership — to CalWeave rather 
 - Nothing leaves your Mac, except downloading the ICS links you configure.
 - Reading a browser calendar needs Accessibility permission. Some organisations' device policies block this;
   everything else still works.
+- To report a security vulnerability privately, see [SECURITY.md](SECURITY.md).
 
 ## Development
 ```bash
@@ -330,7 +331,7 @@ Tests: `uv run pytest`. Releases: bump `version` in `pyproject.toml`, then push 
 (`git tag v0.0.14 && git push origin v0.0.14`). `.github/workflows/release.yml` runs the tests, builds the
 bottle, creates the GitHub release with it and commits the updated `Formula/calweave.rb` to `main`.
 
-Issues and pull requests are welcome: https://github.com/francoisharmse/calweave/issues
+Contributions are welcome! See the [Contributing Guide](CONTRIBUTING.md) for the fork/branch/PR workflow, coding conventions and testing instructions, and our [Code of Conduct](CODE_OF_CONDUCT.md). Open issues at https://github.com/francoisharmse/calweave/issues.
 
 ## License
 [MIT](LICENSE) © 2026 Francois Harmse. Free to use, copy, change and share.
