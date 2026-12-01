@@ -80,6 +80,13 @@ macOS asks once for each of these; grant them to **CalWeave**:
 | Calendars (full access) | Apple Calendar calendars | System Settings › Privacy & Security › Calendars |
 | Accessibility | Browser calendars (Outlook on the web) | System Settings › Privacy & Security › Accessibility |
 
+On macOS 27.0–27.2 the Accessibility pane is called **Device Control and Data Access**. This command opens the
+correct pane on either naming scheme:
+
+```bash
+open "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
+```
+
 If CalWeave isn't in the Accessibility list, click **+** and add `~/Applications/CalWeave.app`.
 
 The app is ad-hoc signed on your Mac, but its contents never change once installed — not even when you
@@ -227,7 +234,7 @@ once the app is gone; remove them there if you want.
 ## Troubleshooting
 | Problem | Fix |
 |---|---|
-| *no Accessibility permission for CalWeave* | Switch it on in Privacy & Security › Accessibility. Already on? Remove it with **−** and add `~/Applications/CalWeave.app` again with **+**. |
+| *no Accessibility permission for CalWeave* | Switch it on in Privacy & Security › Accessibility (called **Device Control and Data Access** on macOS 27.0–27.2). Already on? Remove it with **−** and add `~/Applications/CalWeave.app` again with **+**. |
 | *… is not running* / calendar not visible | Open the calendar in the browser as the front tab of a window that isn't minimised, or press **⟳ Refresh** with *open if missing* on. |
 | Days marked *not read* | Show those days in Outlook on the web and press **⟳ Refresh**. |
 | Apple calendar missing | Check it appears in Calendar.app and that CalWeave has full Calendars access. |

@@ -9,7 +9,8 @@ are never written to disk.
 Requirements:
   - the Outlook calendar is the front tab of a browser window (any view; Work Week is best)
   - the process running this has Accessibility permission
-    (System Settings > Privacy & Security > Accessibility)
+    (System Settings > Privacy & Security > Accessibility; on macOS 27.0-27.2 this pane is
+    called Device Control and Data Access)
 """
 from __future__ import annotations
 
@@ -17,6 +18,7 @@ import calendar
 import datetime as dt
 import json
 import os
+import platform
 import re
 import sys
 import tempfile
@@ -29,6 +31,25 @@ BROWSERS = {
     "chrome": "com.google.Chrome",
     "brave": "com.brave.Browser",
 }
+
+
+def _macos_version() -> tuple[int, int]:
+    try:
+        parts = [int(p) for p in platform.mac_ver()[0].split(".")[:2]]
+        return tuple((parts + [0, 0])[:2])
+    except (ValueError, IndexError):
+        return (0, 0)
+
+
+def accessibility_pane_name() -> str:
+    version = _macos_version()
+    if (27, 0) <= version < (27, 3):
+        return "Device Control and Data Access"
+    return "Accessibility"
+
+
+def accessibility_settings_path() -> str:
+    return f"System Settings > Privacy & Security > {accessibility_pane_name()}"
 
 _MONTHS_EN = ["january", "february", "march", "april", "may", "june", "july", "august",
               "september", "october", "november", "december"]
@@ -197,7 +218,7 @@ def _browser_app(browser: str):
         who = ("CalWeave" if os.environ.get("CALENDAR_AGENDA_APP")
                else os.path.realpath(sys.executable))
         raise ReadError(f"no Accessibility permission for {who} "
-                        "(System Settings > Privacy & Security > Accessibility: switch it on)")
+                        f"({accessibility_settings_path()}: switch it on)")
     bundle_id = BROWSERS.get(browser, browser)
     apps = [a for a in NSWorkspace.sharedWorkspace().runningApplications() if a.bundleIdentifier() == bundle_id]
     if not apps:

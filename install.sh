@@ -31,8 +31,16 @@ if [[ $APP -eq 1 ]]; then
   echo
   echo "Grant the permissions macOS asks for to 'CalWeave':"
   echo "  Calendars      - for Apple Calendar calendars"
+  VERSION=$(sw_vers -productVersion)
+  MAJOR=${VERSION%%.*}
+  REST=${VERSION#*.}
+  MINOR=${REST%%.*}
+  PANE="Accessibility"
+  if [[ $MAJOR -eq 27 && $MINOR -lt 3 ]]; then
+    PANE="Device Control and Data Access"
+  fi
   echo "  Accessibility  - for web (browser tab) calendars"
-  echo "    (System Settings > Privacy & Security > Accessibility; switch on CalWeave)"
+  echo "    (System Settings > Privacy & Security > $PANE; switch on CalWeave)"
   exit 0
 fi
 

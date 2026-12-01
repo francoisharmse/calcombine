@@ -25,6 +25,8 @@ import sys
 import tempfile
 from pathlib import Path
 
+from outlook_web_reader import accessibility_settings_path
+
 PROJECT_DIR = Path(__file__).resolve().parent
 APP_NAME = "CalWeave"
 BUNDLE_ID = "local.calendar-agenda"
@@ -264,12 +266,13 @@ def main() -> int:
             # an ad-hoc signed app gets a new identity when it changes; macOS would keep
             # rejecting the old Accessibility grant, so clear it and let macOS ask again
             subprocess.run(["tccutil", "reset", "Accessibility", BUNDLE_ID], capture_output=True)
-            print("The app changed: switch Accessibility on again for CalWeave when macOS asks.")
+            print(f"The app changed: grant CalWeave access again in {accessibility_settings_path()} when macOS asks.")
         for label in remove_old_agents():
             print(f"Removed old background job {label} (the app replaces it)")
         install_agent(app)
         print(f"Started {APP_NAME}; it will start at every login. Look for it in the menu bar.")
-        print("On first run macOS asks for Calendar access and Accessibility for 'CalWeave'.")
+        print("On first run macOS asks for Calendar access and Accessibility for 'CalWeave' "
+              f"({accessibility_settings_path()}).")
     elif args.cmd == "uninstall":
         remove_agent()
         print("Stopped and removed the login agent.")
