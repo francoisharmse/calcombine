@@ -247,3 +247,4 @@ config.*.yaml
 .idea/
 .vscode/
 .claude/
+.agent-reports/

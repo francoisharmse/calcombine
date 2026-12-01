@@ -1,6 +1,6 @@
 [project]
 name = "calendar-agenda"
-version = "0.3.0"
+version = "0.0.14"
 description = "CalWeave: one local, read-only week view of all your calendars on macOS, with double bookings highlighted"
 readme = "README.md"
 license = "MIT"
@@ -37,3 +37,11 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
 py-modules = ["calendar_agenda", "menubar", "outlook_web_reader", "server", "macapp", "webview_window"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]

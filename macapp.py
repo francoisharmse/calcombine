@@ -9,17 +9,23 @@ was installed (uv venv, brew, pipx); rebuild the app only if that location moves
 macOS permissions (Calendars, Accessibility) belong to the app, because it is the
 "responsible" process for the Python it starts.
 
-    uv run calendar-agenda-app install     # build to ~/Applications, start now and at login
+    uv run calendar-agenda-app install     # build to ~/Applications, (re)start now and at login
+    uv run calendar-agenda-app ensure      # like install, but leave a running, up-to-date app alone
     uv run calendar-agenda-app build       # only (re)build the .app
+
+install and ensure are idempotent: an unchanged app bundle and login agent are not rewritten,
+so running them again never changes the app's identity (cdhash) or its macOS permissions.
     uv run calendar-agenda-app uninstall   # stop, remove login agent (add --remove-app to delete it)
     uv run calendar-agenda-app status
 """
 from __future__ import annotations
 
 import argparse
+import filecmp
 import os
 import plistlib
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -41,12 +47,14 @@ def _run(*cmd, **kw):
     return subprocess.run([str(c) for c in cmd], check=True, capture_output=True, text=True, **kw)
 
 
-def _version() -> str:
-    try:
-        import tomllib
-        return tomllib.loads((PROJECT_DIR / "pyproject.toml").read_text())["project"]["version"]
-    except Exception:
-        return "0.0.0"
+# Constant on purpose: Info.plist is sealed into the ad-hoc signature, so a version that
+# follows the release (or depends on whether pyproject.toml sits next to this file, which
+# it does in a checkout but not in a brew keg) would change the cdhash on every upgrade
+# and make macOS forget the Calendar and Accessibility grants. The release version lives
+# in pyproject.toml and the git tag; the bundle only changes when the launcher does.
+# "0.0.0" is what every brew-built app already carries, so existing installs keep their cdhash.
+BUNDLE_VERSION = "0.0.0"
+BUNDLE_SHORT_VERSION = "0.0.0"
 
 
 def make_icon(dest: Path) -> None:
@@ -117,69 +125,99 @@ def _stable_path(p: Path) -> Path:
     return p
 
 
-def build(dest: Path = APP_PATH) -> Path:
+def _assemble(app: Path, previous: Path | None = None) -> Path:
+    """Write and ad-hoc sign the bundle at app (a scratch location). Deterministic: the same
+    install always produces byte-identical files and therefore the same cdhash. previous is
+    the installed bundle, whose icon is reused when the package ships none."""
     import calendar_agenda as ca
+    macos, res = app / "Contents" / "MacOS", app / "Contents" / "Resources"
+    macos.mkdir(parents=True)
+    res.mkdir()
+    # prebuilt universal binary: real Mach-O so TCC attributes permissions to
+    # CalWeave, and identical everywhere so its cdhash - and the user's grants -
+    # survive rebuilds and brew upgrades (paths live in launch.conf, not the binary)
+    shutil.copy(PROJECT_DIR / "assets" / "launcher", macos / EXECUTABLE)
+    (macos / EXECUTABLE).chmod(0o755)
+    # the launcher embeds python in-process (dlopen libpython + Py_Initialize):
+    # the running process IS the CalWeave binary, so the menu bar settings, tab
+    # switcher and TCC all show "CalWeave" - no python3.x anywhere
+    import sysconfig
+    libpython = Path(sysconfig.get_config_var("LIBDIR")) / f"libpython{sysconfig.get_python_version()}.dylib"
+    (res / "launch.conf").write_text("\n".join([
+        str(_stable_path(libpython)), str(_stable_path(PROJECT_DIR / "menubar.py")),
+        str(ca.DEFAULT_CONFIG), str(_stable_path(PROJECT_DIR)),
+        str(_stable_path(Path(sysconfig.get_path("purelib")))),
+        str(_stable_path(Path(sys.base_prefix))),
+        str(_stable_path(Path(sys.executable))),  # for spawning helper processes (webview)
+    ]) + "\n")
+    icon = PROJECT_DIR / "assets" / "AppIcon.icns"
+    old_icon = previous / "Contents" / "Resources" / "AppIcon.icns" if previous else None
+    if icon.exists():
+        shutil.copy(icon, res / "AppIcon.icns")
+    elif old_icon is not None and old_icon.exists():
+        # the drawn icon is not guaranteed to be byte-identical between runs; keep the
+        # installed one so a re-install does not change the cdhash
+        shutil.copy(old_icon, res / "AppIcon.icns")
+    else:
+        make_icon(res / "AppIcon.icns")
+    usage = ("CalWeave reads only the start and end times of your events to show one "
+             "combined agenda on this Mac. Nothing is changed or sent anywhere.")
+    with open(app / "Contents" / "Info.plist", "wb") as f:
+        plistlib.dump({
+            "CFBundleName": APP_NAME,
+            "CFBundleDisplayName": APP_NAME,
+            "CFBundleIdentifier": BUNDLE_ID,
+            "CFBundleExecutable": EXECUTABLE,
+            "CFBundlePackageType": "APPL",
+            "CFBundleShortVersionString": BUNDLE_SHORT_VERSION,
+            "CFBundleVersion": BUNDLE_VERSION,
+            "CFBundleIconFile": "AppIcon",
+            "LSUIElement": True,  # menu bar only, no Dock icon
+            "LSMinimumSystemVersion": "13.0",
+            "LSApplicationCategoryType": "public.app-category.productivity",
+            "NSHighResolutionCapable": True,
+            "NSCalendarsFullAccessUsageDescription": usage,
+            "NSCalendarsUsageDescription": usage,
+        }, f)
+    _run("codesign", "--force", "--sign", "-", "--timestamp=none", app)  # ad-hoc signature
+    return app
+
+
+def _same_tree(a: Path, b: Path) -> bool:
+    """True if both directories hold the same files with the same bytes."""
+    if not (a.is_dir() and b.is_dir()):
+        return False
+    files_a = sorted(p.relative_to(a) for p in a.rglob("*") if p.is_file())
+    files_b = sorted(p.relative_to(b) for p in b.rglob("*") if p.is_file())
+    return files_a == files_b and all(filecmp.cmp(a / f, b / f, shallow=False) for f in files_a)
+
+
+def install_app(dest: Path | None = None) -> tuple[Path, bool]:
+    """Build the bundle and put it at dest (default APP_PATH) unless an identical one is
+    already there. Returns (dest, changed)."""
+    dest = dest or APP_PATH
     with tempfile.TemporaryDirectory() as tmp:
-        app = Path(tmp) / f"{APP_NAME}.app"
-        macos, res = app / "Contents" / "MacOS", app / "Contents" / "Resources"
-        macos.mkdir(parents=True)
-        res.mkdir()
-        # prebuilt universal binary: real Mach-O so TCC attributes permissions to
-        # CalWeave, and identical everywhere so its cdhash - and the user's grants -
-        # survive rebuilds and brew upgrades (paths live in launch.conf, not the binary)
-        shutil.copy(PROJECT_DIR / "assets" / "launcher", macos / EXECUTABLE)
-        (macos / EXECUTABLE).chmod(0o755)
-        # the launcher embeds python in-process (dlopen libpython + Py_Initialize):
-        # the running process IS the CalWeave binary, so the menu bar settings, tab
-        # switcher and TCC all show "CalWeave" - no python3.x anywhere
-        import sysconfig
-        libpython = Path(sysconfig.get_config_var("LIBDIR")) / f"libpython{sysconfig.get_python_version()}.dylib"
-        (res / "launch.conf").write_text("\n".join([
-            str(_stable_path(libpython)), str(_stable_path(PROJECT_DIR / "menubar.py")),
-            str(ca.DEFAULT_CONFIG), str(_stable_path(PROJECT_DIR)),
-            str(_stable_path(Path(sysconfig.get_path("purelib")))),
-            str(_stable_path(Path(sys.base_prefix))),
-            str(_stable_path(Path(sys.executable))),  # for spawning helper processes (webview)
-        ]) + "\n")
-        icon = PROJECT_DIR / "assets" / "AppIcon.icns"
-        if icon.exists():
-            shutil.copy(icon, res / "AppIcon.icns")
-        else:
-            make_icon(res / "AppIcon.icns")
-        version = _version()
-        usage = ("CalWeave reads only the start and end times of your events to show one "
-                 "combined agenda on this Mac. Nothing is changed or sent anywhere.")
-        with open(app / "Contents" / "Info.plist", "wb") as f:
-            plistlib.dump({
-                "CFBundleName": APP_NAME,
-                "CFBundleDisplayName": APP_NAME,
-                "CFBundleIdentifier": BUNDLE_ID,
-                "CFBundleExecutable": EXECUTABLE,
-                "CFBundlePackageType": "APPL",
-                "CFBundleShortVersionString": version,
-                "CFBundleVersion": version,
-                "CFBundleIconFile": "AppIcon",
-                "LSUIElement": True,  # menu bar only, no Dock icon
-                "LSMinimumSystemVersion": "13.0",
-                "LSApplicationCategoryType": "public.app-category.productivity",
-                "NSHighResolutionCapable": True,
-                "NSCalendarsFullAccessUsageDescription": usage,
-                "NSCalendarsUsageDescription": usage,
-            }, f)
-        _run("codesign", "--force", "--sign", "-", "--timestamp=none", app)  # ad-hoc signature
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        if dest.exists():
-            shutil.rmtree(dest)
+        app = _assemble(Path(tmp) / f"{APP_NAME}.app", previous=dest)
         old = dest.parent / "Calendar Agenda.app"  # pre-rename name
         if old.exists() and old != dest:
             shutil.rmtree(old)
+        if _same_tree(app, dest):
+            return dest, False
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        if dest.exists():
+            shutil.rmtree(dest)
         shutil.move(str(app), str(dest))
     subprocess.run(["/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/"
                     "Support/lsregister", "-f", str(dest)], capture_output=True)
-    return dest
+    return dest, True
 
 
-def cdhash(app: Path = APP_PATH) -> str | None:
+def build(dest: Path | None = None) -> Path:
+    return install_app(dest)[0]
+
+
+def cdhash(app: Path | None = None) -> str | None:
+    app = app or APP_PATH
     r = subprocess.run(["codesign", "-dvvv", str(app)], capture_output=True, text=True)
     return next((l.split("=", 1)[1] for l in r.stderr.splitlines() if l.startswith("CDHash=")), None)
 
@@ -196,23 +234,81 @@ def agent_installed() -> bool:
     return AGENT_PLIST.exists()
 
 
-def install_agent(app: Path = APP_PATH, start: bool = True) -> None:
+def agent_plist(app: Path | None = None) -> dict:
     """Start the app at login (and now); restart it if it crashes, not when you Quit it."""
+    app = app or APP_PATH
+    return {
+        "Label": AGENT_LABEL,
+        "ProgramArguments": [str(app / "Contents" / "MacOS" / EXECUTABLE)],
+        "AssociatedBundleIdentifiers": [BUNDLE_ID],  # shows as "CalWeave" in Login Items
+        "RunAtLoad": True,
+        "KeepAlive": {"SuccessfulExit": False},
+        "ThrottleInterval": 30,
+        "ProcessType": "Interactive",
+        "LimitLoadToSessionType": "Aqua",
+    }
+
+
+def _write_agent_plist(app: Path) -> bool:
+    """Write the login agent plist; returns False if it was already identical."""
+    data = plistlib.dumps(agent_plist(app))
+    if AGENT_PLIST.exists() and AGENT_PLIST.read_bytes() == data:
+        return False
     AGENT_PLIST.parent.mkdir(parents=True, exist_ok=True)
-    with open(AGENT_PLIST, "wb") as f:
-        plistlib.dump({
-            "Label": AGENT_LABEL,
-            "ProgramArguments": [str(app / "Contents" / "MacOS" / EXECUTABLE)],
-            "AssociatedBundleIdentifiers": [BUNDLE_ID],  # shows as "CalWeave" in Login Items
-            "RunAtLoad": True,
-            "KeepAlive": {"SuccessfulExit": False},
-            "ThrottleInterval": 30,
-            "ProcessType": "Interactive",
-            "LimitLoadToSessionType": "Aqua",
-        }, f)
-    _bootout(AGENT_LABEL)
-    if start:
+    AGENT_PLIST.write_bytes(data)
+    return True
+
+
+def agent_loaded() -> bool:
+    r = subprocess.run(["launchctl", "print", f"gui/{_uid()}/{AGENT_LABEL}"], capture_output=True, text=True)
+    return r.returncode == 0
+
+
+def install_agent(app: Path | None = None, start: bool = True) -> None:
+    """Write the login agent and, with start, (re)load it so the app runs now."""
+    _write_agent_plist(app)
+    if start:  # without start the running instance (maybe this very process) is left alone
+        _bootout(AGENT_LABEL)
         _run("launchctl", "bootstrap", f"gui/{_uid()}", AGENT_PLIST)
+
+
+def ensure_agent(app: Path | None = None, restart: bool = False, app_changed: bool = False) -> str:
+    """Make sure the login agent exists and the app runs, touching as little as possible.
+    Returns what was done: "loaded", "restarted" or "unchanged"."""
+    plist_changed = _write_agent_plist(app)
+    if agent_loaded() and not plist_changed and not app_changed:
+        if restart:
+            _run("launchctl", "kickstart", "-k", f"gui/{_uid()}/{AGENT_LABEL}")
+            return "restarted"
+        return "unchanged"
+    _bootout(AGENT_LABEL)
+    _run("launchctl", "bootstrap", f"gui/{_uid()}", AGENT_PLIST)
+    return "loaded"
+
+
+def _webview_pidfile() -> Path:
+    import calendar_agenda as ca
+    return ca.DATA_DIR / "webview.pid"
+
+
+def stop_webview(pidfile: Path | None = None) -> bool:
+    """Stop a running dashboard window process (it lives outside the launchd job). Only signals
+    the PID from webview.pid if that process really is webview_window.py: PIDs get reused."""
+    pidfile = pidfile or _webview_pidfile()
+    try:
+        pid = int(pidfile.read_text().strip())
+    except (OSError, ValueError):
+        return False
+    r = subprocess.run(["ps", "-p", str(pid), "-o", "command="], capture_output=True, text=True)
+    stopped = False
+    if r.returncode == 0 and "webview_window" in r.stdout:
+        try:
+            os.kill(pid, signal.SIGTERM)
+            stopped = True
+        except ProcessLookupError:
+            pass
+    pidfile.unlink(missing_ok=True)
+    return stopped
 
 
 def remove_agent(stop: bool = True) -> None:
@@ -250,7 +346,8 @@ def main() -> int:
     p = argparse.ArgumentParser(description=f"Build/install {APP_NAME}.app")
     sub = p.add_subparsers(dest="cmd", required=True)
     sub.add_parser("build", help="(re)build the .app in ~/Applications")
-    sub.add_parser("install", help="build, start now and at every login")
+    sub.add_parser("install", help="build if needed, (re)start now and start at every login")
+    sub.add_parser("ensure", help="like install, but leave an up-to-date running app alone")
     u = sub.add_parser("uninstall", help="stop and remove the login agent")
     u.add_argument("--remove-app", action="store_true", help="also delete the .app")
     sub.add_parser("status")
@@ -258,24 +355,28 @@ def main() -> int:
 
     if args.cmd == "build":
         print(f"Built {build()}")
-    elif args.cmd == "install":
-        before = cdhash()
-        app = build()
-        print(f"Built {app}")
-        if before and before != cdhash(app):
+    elif args.cmd in ("install", "ensure"):
+        before = cdhash() if APP_PATH.exists() else None
+        app, changed = install_app()
+        print(f"Built {app}" if changed else f"{app} is up to date")
+        if changed and before and before != cdhash(app):
             # an ad-hoc signed app gets a new identity when it changes; macOS would keep
             # rejecting the old Accessibility grant, so clear it and let macOS ask again
             subprocess.run(["tccutil", "reset", "Accessibility", BUNDLE_ID], capture_output=True)
             print(f"The app changed: grant CalWeave access again in {accessibility_settings_path()} when macOS asks.")
         for label in remove_old_agents():
             print(f"Removed old background job {label} (the app replaces it)")
-        install_agent(app)
-        print(f"Started {APP_NAME}; it will start at every login. Look for it in the menu bar.")
+        done = ensure_agent(app, restart=args.cmd == "install", app_changed=changed)
+        print({"loaded": f"Started {APP_NAME}", "restarted": f"Restarted {APP_NAME}",
+               "unchanged": f"{APP_NAME} is already running"}[done]
+              + "; it will start at every login. Look for it in the menu bar.")
         print("On first run macOS asks for Calendar access and Accessibility for 'CalWeave' "
               f"({accessibility_settings_path()}).")
     elif args.cmd == "uninstall":
         remove_agent()
         print("Stopped and removed the login agent.")
+        if stop_webview():
+            print("Closed the dashboard window.")
         if args.remove_app and APP_PATH.exists():
             shutil.rmtree(APP_PATH)
             print(f"Deleted {APP_PATH}")
