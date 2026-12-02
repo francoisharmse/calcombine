@@ -1,6 +1,6 @@
 [project]
 name = "calendar-agenda"
-version = "0.0.14"
+version = "0.0.15"
 description = "CalWeave: one local, read-only week view of all your calendars on macOS, with double bookings highlighted"
 readme = "README.md"
 license = "MIT"
