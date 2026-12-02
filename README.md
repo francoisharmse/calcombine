@@ -80,6 +80,7 @@ calweave-app install --open
   is not rebuilt, so permissions are kept.
 
 ### Moving from francoisharmse/tap
+*(This is a migration, not an uninstall — to remove CalWeave see [Updating and uninstalling](#updating-and-uninstalling).)*
 Earlier versions came from the `francoisharmse/tap` tap. Switch once; the app does not need to be rebuilt
 and keeps its permissions:
 
@@ -259,12 +260,20 @@ brew upgrade francoisharmse/calweave/calweave  # the running menu bar app detect
 
 (Or force an immediate restart with `launchctl kickstart -k gui/$(id -u)/local.calendar-agenda.app`.)
 
-To uninstall, in this order (`brew uninstall` alone leaves the app and login item behind):
+To uninstall, in this order (`brew uninstall` removes the `calweave-app` command itself, so the app
+step must come first):
 
 ```bash
 calweave-app uninstall --remove-app            # stop the app and its window, remove the login item and the .app
 brew uninstall francoisharmse/calweave/calweave # remove the brew package
 brew untap francoisharmse/calweave             # remove the tap
+```
+
+Already ran `brew uninstall` first? A self-contained uninstaller is kept with your data, so you can
+still cleanly stop the app, remove the login item and delete the .app:
+
+```bash
+bash "$HOME/Library/Application Support/CalendarAgenda/uninstall-calweave.sh" --remove-app
 ```
 
 Both steps leave your personal data alone. For a complete wipe also remove:

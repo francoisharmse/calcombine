@@ -405,9 +405,24 @@ def test_default_webview_pidfile_is_in_data_dir():
     assert macapp._webview_pidfile() == ca.DATA_DIR / "webview.pid"
 
 
-def test_install_open_launches_app_when_server_ready(brew_layout, run, monkeypatch):
+def test_install_open_writes_open_on_start_marker(brew_layout, run, monkeypatch):
+    """A fresh (re)start can't be opened with `open` (LaunchServices error -600 for an app that
+    is not registered yet), so install leaves a marker and the app opens its own window."""
     import calendar_agenda as ca
     monkeypatch.setattr(ca, "load_config", lambda *a, **kw: ca.config_from_dict({}))
     monkeypatch.setattr(ca, "wait_for_server", lambda cfg, timeout=5.0: True)
     _main(monkeypatch, "install", "--open")
-    assert ["open", str(brew_layout["app"])] in run.calls
+    assert (ca.DATA_DIR / "open-on-start").exists()
+    assert ["open", str(brew_layout["app"])] not in run.calls
+
+
+def test_install_writes_fallback_uninstaller(brew_layout, run, monkeypatch):
+    """The self-contained uninstaller sits with the user's data: it survives brew uninstall,
+    which removes the calweave-app command itself."""
+    import calendar_agenda as ca
+    _main(monkeypatch, "install")
+    script = ca.DATA_DIR / "uninstall-calweave.sh"
+    assert script.exists()
+    text = script.read_text()
+    assert "launchctl bootout" in text and "CalWeave.app" in text
+    assert script.stat().st_mode & 0o111

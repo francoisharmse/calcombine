@@ -163,10 +163,14 @@ class Calweave < Formula
         brew upgrade francoisharmse/calweave/calweave
         launchctl kickstart -k gui/$(id -u)/local.calendar-agenda.app
 
-      To fully uninstall (the app is not removed by brew uninstall):
+      To fully uninstall, IN THIS ORDER (brew uninstall removes the calweave-app
+      command, but not the app or its login item):
         calweave-app uninstall --remove-app
         brew uninstall francoisharmse/calweave/calweave
         brew untap francoisharmse/calweave
+
+      Already ran brew uninstall first? Remove the app and login item with:
+        bash "$HOME/Library/Application Support/CalendarAgenda/uninstall-calweave.sh" --remove-app
     EOS
   end
 
