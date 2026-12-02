@@ -346,8 +346,10 @@ def main() -> int:
     p = argparse.ArgumentParser(description=f"Build/install {APP_NAME}.app")
     sub = p.add_subparsers(dest="cmd", required=True)
     sub.add_parser("build", help="(re)build the .app in ~/Applications")
-    sub.add_parser("install", help="build if needed, (re)start now and start at every login")
-    sub.add_parser("ensure", help="like install, but leave an up-to-date running app alone")
+    ins = sub.add_parser("install", help="build if needed, (re)start now and start at every login")
+    ins.add_argument("--open", action="store_true", help="open the dashboard window once the app is ready")
+    ens = sub.add_parser("ensure", help="like install, but leave an up-to-date running app alone")
+    ens.add_argument("--open", action="store_true", help="open the dashboard window once the app is ready")
     u = sub.add_parser("uninstall", help="stop and remove the login agent")
     u.add_argument("--remove-app", action="store_true", help="also delete the .app")
     sub.add_parser("status")
@@ -372,6 +374,11 @@ def main() -> int:
               + "; it will start at every login. Look for it in the menu bar.")
         print("On first run macOS asks for Calendar access and Accessibility for 'CalWeave' "
               f"({accessibility_settings_path()}).")
+        if args.open:
+            import calendar_agenda as ca
+            cfg = ca.load_config(require=False)
+            if cfg and ca.wait_for_server(cfg):
+                subprocess.run(["open", str(app)], check=False)
     elif args.cmd == "uninstall":
         remove_agent()
         print("Stopped and removed the login agent.")

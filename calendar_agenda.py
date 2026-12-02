@@ -850,6 +850,17 @@ def server_running(cfg: Config) -> bool:
         return False
 
 
+def wait_for_server(cfg: Config, timeout: float = 5.0) -> bool:
+    """Poll the local dashboard server until it responds or timeout expires."""
+    deadline = time.monotonic() + timeout
+    while True:
+        if server_running(cfg):
+            return True
+        if time.monotonic() >= deadline:
+            return False
+        time.sleep(0.1)
+
+
 # =========================================================================== CLI
 
 def cmd_list_calendars(config_path: Path, backend: str) -> int:
@@ -887,12 +898,24 @@ def main(argv: list[str] | None = None) -> int:
         if args.list_calendars:
             return cmd_list_calendars(args.config, args.backend or "auto")
         if args.serve or args.open:
+            import macapp
             import server
             cfg = load_config(args.config, require=False)
             if args.open and cfg and server_running(cfg):
-                subprocess.run(["open", dashboard_url(cfg)], check=False)
+                target = str(macapp.APP_PATH) if macapp.APP_PATH.exists() and macapp.agent_loaded() else dashboard_url(cfg)
+                subprocess.run(["open", target], check=False)
                 print(f"Dashboard: {dashboard_url(cfg)}")
                 return 0
+            if args.open and args.config == DEFAULT_CONFIG and macapp.APP_PATH.exists():
+                macapp.ensure_agent(macapp.APP_PATH, restart=False)
+                target_cfg = cfg or load_config(args.config, require=False)
+                if target_cfg and wait_for_server(target_cfg):
+                    subprocess.run(["open", str(macapp.APP_PATH)], check=False)
+                    print(f"CalWeave is running in the menu bar. Dashboard: {dashboard_url(target_cfg)}")
+                    return 0
+            if args.open and not macapp.APP_PATH.exists():
+                print("Tip: run 'calweave-app install' to add CalWeave to the menu bar and start it at login.",
+                      file=sys.stderr)
             return server.serve(args.config, open_browser=args.open)
 
         cfg = load_config(args.config)

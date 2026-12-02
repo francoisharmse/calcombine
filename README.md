@@ -60,12 +60,14 @@ One line in Terminal:
 curl -fsSL https://raw.githubusercontent.com/francoisharmse/calweave/main/bootstrap.sh | bash
 ```
 
-The script ([bootstrap.sh](bootstrap.sh)) runs the same three commands you can also type yourself:
+On first install, this installs CalWeave, creates **~/Applications/CalWeave.app**, starts it in the menu bar (and at login), verifies the login agent is running, and opens the week view automatically.
+
+You can also run the same steps by hand:
 
 ```bash
 brew tap francoisharmse/calweave https://github.com/francoisharmse/calweave
 brew install francoisharmse/calweave/calweave
-calweave-app install
+calweave-app install --open
 ```
 
 - This repository is its own Homebrew tap. The tap needs the URL because the repository isn't named
@@ -74,7 +76,8 @@ calweave-app install
   all dependencies included. Bottles are built for Apple silicon on macOS 15 or later; on other Macs, or
   for a release whose bottle is not published yet, brew builds from source (needs the Command Line Tools).
 - `calweave-app install` builds **~/Applications/CalWeave.app**, starts it, and registers it to start at
-  every login. Running it again is safe: an unchanged app is not rebuilt, so permissions are kept.
+  every login (pass `--open` to open the week view once ready). Running it again is safe: an unchanged app
+  is not rebuilt, so permissions are kept.
 
 ### Moving from francoisharmse/tap
 Earlier versions came from the `francoisharmse/tap` tap. Switch once; the app does not need to be rebuilt
@@ -88,12 +91,14 @@ curl -fsSL https://raw.githubusercontent.com/francoisharmse/calweave/main/bootst
 
 The install line also does the first two steps for you when it finds the old tap.
 
-Then open the week view from the menu bar (**Open week view**) or with:
+To open the week view later, use **Open week view** in the menu bar or run:
 ```bash
 calweave --open
 ```
 
-Prefer no menu bar app? `calweave --serve` runs only the background dashboard server.
+If `CalWeave.app` is installed, `calweave --open` starts it if needed and opens its window (no foreground
+terminal server). Prefer no menu bar app? `calweave --serve` runs only the dashboard server in the
+foreground.
 
 ## First run: permissions
 macOS asks once for each of these; grant them to **CalWeave**:
@@ -225,7 +230,7 @@ The commands are on your PATH after `brew install` (the old `calendar-agenda*` n
 
 | Command | What it does |
 |---|---|
-| `calweave --open` | Open the week view (starts the server if needed) |
+| `calweave --open` | Open the week view (starts `CalWeave.app` if installed, or the local server) |
 | `calweave` | Refresh web/ics calendars, print today's agenda |
 | `calweave --days 5 --date 2026-12-07` | Print several days from a date |
 | `calweave --json` | JSON instead of text |
@@ -234,7 +239,7 @@ The commands are on your PATH after `brew install` (the old `calendar-agenda*` n
 | `calweave --list-calendars` | Calendars macOS Calendar knows about (for `title`/`account`) |
 | `calweave --serve` | Run the dashboard server in the foreground |
 | `calweave-menubar` | Run the menu bar app from the terminal |
-| `calweave-app install \| ensure \| build \| status \| uninstall` | Manage CalWeave.app (`ensure` leaves an up-to-date running app alone) |
+| `calweave-app install [--open] \| ensure [--open] \| build \| status \| uninstall` | Manage `CalWeave.app` (`ensure` leaves an up-to-date running app alone) |
 | `outlook-web-read` | Test the browser reader (prints times only) |
 
 When you run commands from a terminal, the *terminal app* needs the permissions above, not CalWeave.
@@ -249,9 +254,10 @@ curl -fsSL https://raw.githubusercontent.com/francoisharmse/calweave/main/bootst
 Or by hand:
 
 ```bash
-brew upgrade francoisharmse/calweave/calweave  # update; the app picks it up at the next login or restart
-launchctl kickstart -k gui/$(id -u)/local.calendar-agenda.app   # restart it now
+brew upgrade francoisharmse/calweave/calweave  # the running menu bar app detects the upgrade and restarts automatically
 ```
+
+(Or force an immediate restart with `launchctl kickstart -k gui/$(id -u)/local.calendar-agenda.app`.)
 
 To uninstall, in this order (`brew uninstall` alone leaves the app and login item behind):
 

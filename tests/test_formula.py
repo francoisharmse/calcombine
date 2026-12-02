@@ -71,6 +71,7 @@ def test_bootstrap_installs_from_this_tap():
     src = BOOTSTRAP.read_text()
     assert src.startswith("#!/bin/bash")
     assert "set -euo pipefail" in src
+    assert "main()" in src and src.rstrip().endswith('main "$@"')
     assert 'TAP="francoisharmse/calweave"' in src
     assert 'TAP_URL="https://github.com/francoisharmse/calweave"' in src
     assert '"$BREW" tap "$TAP" "$TAP_URL"' in src
@@ -78,6 +79,44 @@ def test_bootstrap_installs_from_this_tap():
     assert '"$BREW" install --formula "$FORMULA"' in src
     assert '"$APP_CMD" install' in src
     assert "sudo" not in src
+
+
+def test_bootstrap_piped_survives_brew_reading_stdin(tmp_path):
+    """Simulates `curl ... | bash` where `brew` attempts to drain stdin mid-script."""
+    home = tmp_path / "boot_home"
+    prefix = tmp_path / "prefix"
+    bin_dir = prefix / "bin"
+    bin_dir.mkdir(parents=True)
+    home.mkdir()
+    log = tmp_path / "calls.log"
+
+    (bin_dir / "brew").write_text(f"""#!/bin/bash
+echo "brew:$*" >> "{log}"
+case "$1" in
+  --prefix) echo "{prefix}" ;;
+  tap) echo "francoisharmse/calweave" ;;
+  list) exit 1 ;;
+  install) cat ;;  # tries to steal unread bytes from stdin if not redirected
+esac
+""")
+    (bin_dir / "calweave-app").write_text(f"""#!/bin/bash
+echo "calweave-app:$*" >> "{log}"
+mkdir -p "{home}/Applications/CalWeave.app"
+""")
+    (bin_dir / "launchctl").write_text(f"""#!/bin/bash
+echo "launchctl:$*" >> "{log}"
+exit 0
+""")
+    for name in ("brew", "calweave-app", "launchctl"):
+        (bin_dir / name).chmod(0o755)
+
+    env = {"PATH": f"{bin_dir}:/usr/bin:/bin", "HOME": str(home)}
+    r = subprocess.run(["bash"], input=BOOTSTRAP.read_text(), text=True, capture_output=True, env=env, timeout=30)
+    assert r.returncode == 0, r.stderr
+    calls = log.read_text().splitlines()
+    assert "brew:install --formula francoisharmse/calweave/calweave" in calls
+    assert "calweave-app:install --open" in calls
+    assert "CalWeave is in the menu bar." in r.stdout
 
 
 def test_docs_use_the_new_install_line():

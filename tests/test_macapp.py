@@ -403,3 +403,11 @@ def test_stop_webview_tolerates_exited_process(run, monkeypatch, tmp_path):
 def test_default_webview_pidfile_is_in_data_dir():
     import calendar_agenda as ca
     assert macapp._webview_pidfile() == ca.DATA_DIR / "webview.pid"
+
+
+def test_install_open_launches_app_when_server_ready(brew_layout, run, monkeypatch):
+    import calendar_agenda as ca
+    monkeypatch.setattr(ca, "load_config", lambda *a, **kw: ca.config_from_dict({}))
+    monkeypatch.setattr(ca, "wait_for_server", lambda cfg, timeout=5.0: True)
+    _main(monkeypatch, "install", "--open")
+    assert ["open", str(brew_layout["app"])] in run.calls

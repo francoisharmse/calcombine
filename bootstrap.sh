@@ -21,49 +21,71 @@ OLD_TAP="francoisharmse/tap"
 say() { printf '==> %s\n' "$*"; }
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 
-[[ "$(uname -s)" == "Darwin" ]] || die "CalWeave runs on macOS only."
+# Wrap everything in main() and invoke it at the end so `curl ... | bash` reads the
+# entire script before running any command, preventing subprocesses (like `brew`)
+# from consuming unread lines from stdin.
+main() {
+  [[ "$(uname -s)" == "Darwin" ]] || die "CalWeave runs on macOS only."
 
-BREW="$(command -v brew || true)"
-if [[ -z "$BREW" ]]; then
-  for candidate in /opt/homebrew/bin/brew /usr/local/bin/brew; do
-    [[ -x "$candidate" ]] && BREW="$candidate" && break
-  done
-fi
-[[ -n "$BREW" ]] || die "Homebrew is required: see https://brew.sh, then run this again."
+  export HOMEBREW_NO_ENV_HINTS=1
 
-# the formula used to live in francoisharmse/tap: two taps with the same formula name
-# confuse brew, so move an old install over first (the app and its permissions stay)
-if "$BREW" list --formula --full-name 2>/dev/null | grep -qx "$OLD_TAP/calweave"; then
-  say "Moving calweave from $OLD_TAP to $TAP"
-  "$BREW" uninstall --formula "$OLD_TAP/calweave"
-fi
-if "$BREW" tap | grep -qx "$OLD_TAP" \
-   && ! "$BREW" list --formula --full-name 2>/dev/null | grep -q "^$OLD_TAP/"; then
-  say "Removing the old tap $OLD_TAP (nothing installed from it any more)"
-  "$BREW" untap "$OLD_TAP" || true
-fi
+  local BREW
+  BREW="$(command -v brew || true)"
+  if [[ -z "$BREW" ]]; then
+    for candidate in /opt/homebrew/bin/brew /usr/local/bin/brew; do
+      [[ -x "$candidate" ]] && BREW="$candidate" && break
+    done
+  fi
+  [[ -n "$BREW" ]] || die "Homebrew is required: see https://brew.sh, then run this again."
 
-if ! "$BREW" tap | grep -qx "$TAP"; then
-  say "Adding tap $TAP"
-  "$BREW" tap "$TAP" "$TAP_URL"
-fi
+  # the formula used to live in francoisharmse/tap: two taps with the same formula name
+  # confuse brew, so move an old install over first (the app and its permissions stay)
+  if "$BREW" list --formula --full-name </dev/null 2>/dev/null | grep -qx "$OLD_TAP/calweave"; then
+    say "Moving calweave from $OLD_TAP to $TAP"
+    "$BREW" uninstall --formula "$OLD_TAP/calweave" </dev/null
+  fi
+  if "$BREW" tap </dev/null | grep -qx "$OLD_TAP" \
+     && ! "$BREW" list --formula --full-name </dev/null 2>/dev/null | grep -q "^$OLD_TAP/"; then
+    say "Removing the old tap $OLD_TAP (nothing installed from it any more)"
+    "$BREW" untap "$OLD_TAP" </dev/null || true
+  fi
 
-if "$BREW" list --formula --full-name 2>/dev/null | grep -qx "$FORMULA"; then
-  say "Updating $FORMULA"
-  "$BREW" upgrade --formula "$FORMULA"
-else
-  say "Installing $FORMULA"
-  "$BREW" install --formula "$FORMULA"
-fi
+  if ! "$BREW" tap </dev/null | grep -qx "$TAP"; then
+    say "Adding tap $TAP"
+    "$BREW" tap "$TAP" "$TAP_URL" </dev/null
+  fi
 
-APP_CMD="$("$BREW" --prefix)/bin/calweave-app"
-[[ -x "$APP_CMD" ]] || APP_CMD="$(command -v calweave-app || true)"
-[[ -n "$APP_CMD" ]] || die "calweave-app not found after installing $FORMULA."
+  if "$BREW" list --formula --full-name </dev/null 2>/dev/null | grep -qx "$FORMULA"; then
+    say "Updating $FORMULA"
+    "$BREW" upgrade --formula "$FORMULA" </dev/null
+  else
+    say "Installing $FORMULA"
+    "$BREW" install --formula "$FORMULA" </dev/null
+  fi
 
-say "Installing CalWeave.app"
-"$APP_CMD" install
+  local APP_CMD
+  APP_CMD="$("$BREW" --prefix </dev/null)/bin/calweave-app"
+  [[ -x "$APP_CMD" ]] || APP_CMD="$(command -v calweave-app || true)"
+  [[ -n "$APP_CMD" ]] || die "calweave-app not found after installing $FORMULA."
 
-cat <<'EOF'
+  local FIRST_INSTALL=0
+  [[ -d "$HOME/Applications/CalWeave.app" ]] || FIRST_INSTALL=1
+
+  say "Installing CalWeave.app"
+  if [[ $FIRST_INSTALL -eq 1 ]]; then
+    "$APP_CMD" install --open </dev/null
+  else
+    "$APP_CMD" install </dev/null
+  fi
+
+  if [[ ! -d "$HOME/Applications/CalWeave.app" ]]; then
+    die "CalWeave.app was not created at $HOME/Applications/CalWeave.app."
+  fi
+  if ! launchctl print "gui/$(id -u)/local.calendar-agenda.app" </dev/null >/dev/null 2>&1; then
+    die "CalWeave login agent did not load. Check ~/Library/Logs/calendar-agenda.log."
+  fi
+
+  cat <<'EOF'
 
 CalWeave is in the menu bar. On first run macOS asks for these permissions for "CalWeave":
   Calendars      - for Apple Calendar calendars
@@ -72,3 +94,6 @@ CalWeave is in the menu bar. On first run macOS asks for these permissions for "
                     called "Device Control and Data Access" on macOS 27.0-27.2)
 Open the week view from the menu bar, or run: calweave --open
 EOF
+}
+
+main "$@"

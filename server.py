@@ -251,7 +251,7 @@ def serve(cfg_path: Path, open_browser: bool = False) -> int:
         print(f"Cannot listen on the dashboard port: {exc}", file=sys.stderr)
         return 1
     url = f"http://127.0.0.1:{srv.port}/"
-    print(f"Calendar agenda dashboard: {url}  (Ctrl-C to stop; ./install.sh keeps it running in the background)",
+    print(f"CalWeave dashboard: {url}  (Ctrl-C to stop; run 'calweave-app install' for the menu bar app)",
           file=sys.stderr)
     if open_browser:
         subprocess.run(["open", url], check=False)

@@ -421,3 +421,20 @@ def test_real_lifeline_child_follows_killed_parent(child_script, tmp_path):
     finally:
         if p.poll() is None:
             p.kill()
+
+
+def test_maybe_restart_on_upgrade(app, monkeypatch):
+    import macapp
+    monkeypatch.setenv("CALENDAR_AGENDA_APP", "1")
+    monkeypatch.setattr(macapp, "agent_loaded", lambda: True)
+    app._startup_code_path = "/opt/homebrew/Cellar/calweave/0.0.14/calendar_agenda.py"
+    monkeypatch.setattr(menubar.os.path, "realpath", lambda p: "/opt/homebrew/Cellar/calweave/0.0.15/calendar_agenda.py")
+    monkeypatch.setattr(menubar.os.path, "exists", lambda p: True)
+    launched = []
+    monkeypatch.setattr(menubar.subprocess, "Popen", lambda cmd, **kw: launched.append(cmd))
+
+    assert app._maybe_restart_on_upgrade() is True
+    assert launched == [["launchctl", "kickstart", "-k", f"gui/{os.getuid()}/{macapp.AGENT_LABEL}"]]
+    # second tick does not re-trigger while restarting
+    assert app._maybe_restart_on_upgrade() is False
+    assert len(launched) == 1

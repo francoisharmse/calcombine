@@ -38,6 +38,8 @@ class AgendaApp(rumps.App):
         self.embedded_server = None
         self.windows = WINDOWS
         self._refreshing = threading.Lock()
+        self._startup_code_path = os.path.realpath(ca.__file__)
+        self._restarting = False
         if with_server:
             self.ensure_server()
             self.ask_accessibility()
@@ -47,8 +49,33 @@ class AgendaApp(rumps.App):
         self.title_timer.start()
         self.refresh(None)
 
+    def _maybe_restart_on_upgrade(self) -> bool:
+        """Restart the launchd-managed app when brew upgrades the underlying package on disk."""
+        if self._restarting or os.environ.get("CALENDAR_AGENDA_APP") != "1":
+            return False
+        current = os.path.realpath(ca.__file__)
+        if current == self._startup_code_path or not os.path.exists(ca.__file__):
+            return False
+        try:
+            import macapp
+            if not macapp.agent_loaded():
+                return False
+            label = macapp.AGENT_LABEL
+        except Exception:
+            return False
+        self._restarting = True
+        print(f"[menubar] detected package upgrade ({self._startup_code_path} -> {current}); restarting",
+              file=sys.stderr)
+        subprocess.Popen(
+            ["launchctl", "kickstart", "-k", f"gui/{os.getuid()}/{label}"],
+            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            start_new_session=True,
+        )
+        return True
+
     def _tick(self, _sender=None):
         self.windows.reap()  # backstop: the watcher thread normally reaps a closed window at once
+        self._maybe_restart_on_upgrade()
         self.update_title()
 
     def refresh(self, _sender, background: bool | None = None):

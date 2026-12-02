@@ -309,3 +309,36 @@ def test_open_event_store(monkeypatch, status, grant, ok):
 def test_dashboard_url_and_server_running_without_server(tmp_path):
     cfg = ca.config_from_dict({"port": 1025})
     assert ca.dashboard_url(cfg) == "http://127.0.0.1:1025/"
+
+
+def test_cli_open_starts_installed_app_instead_of_foreground_server(tmp_path, monkeypatch):
+    import macapp
+    import server
+    app = tmp_path / "CalWeave.app"
+    app.mkdir()
+    cfg_path = tmp_path / "config.yaml"
+    cfg_path.write_text("calendars: []\n")
+    monkeypatch.setattr(ca, "DEFAULT_CONFIG", cfg_path)
+    monkeypatch.setattr(macapp, "APP_PATH", app)
+    monkeypatch.setattr(ca, "server_running", lambda cfg: False)
+    monkeypatch.setattr(ca, "wait_for_server", lambda cfg, timeout=5.0: True)
+    calls = []
+    monkeypatch.setattr(macapp, "ensure_agent", lambda path, restart=False: calls.append(("ensure", path, restart)) or "loaded")
+    monkeypatch.setattr(ca.subprocess, "run", lambda cmd, **kw: calls.append(("open", cmd)))
+    monkeypatch.setattr(server, "serve", lambda *a, **kw: pytest.fail("should not fall back to foreground server"))
+
+    assert ca.main(["--config", str(cfg_path), "--open"]) == 0
+    assert calls == [("ensure", app, False), ("open", ["open", str(app)])]
+
+
+def test_cli_open_without_app_prints_tip_before_serving(tmp_path, monkeypatch, capsys):
+    import macapp
+    import server
+    cfg_path = tmp_path / "config.yaml"
+    cfg_path.write_text("calendars: []\n")
+    monkeypatch.setattr(macapp, "APP_PATH", tmp_path / "missing.app")
+    monkeypatch.setattr(ca, "server_running", lambda cfg: False)
+    monkeypatch.setattr(server, "serve", lambda path, open_browser=False: 0)
+
+    assert ca.main(["--config", str(cfg_path), "--open"]) == 0
+    assert "calweave-app install" in capsys.readouterr().err
