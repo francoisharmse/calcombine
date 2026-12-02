@@ -21,7 +21,9 @@ fi
 
 if [[ $# -gt 0 && "$1" == "--remove-app" ]]; then
   for APP in "$HOME/Applications/CalWeave.app" "$HOME/Applications/Calendar Agenda.app"; do
-    rm -rf "$APP" && echo "deleted $APP"
+    if [[ -d "$APP" ]]; then
+      rm -rf "$APP" && echo "deleted $APP"
+    fi
   done
 fi
 echo "Done."

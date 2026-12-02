@@ -328,7 +328,10 @@ def test_cli_open_starts_installed_app_instead_of_foreground_server(tmp_path, mo
     monkeypatch.setattr(server, "serve", lambda *a, **kw: pytest.fail("should not fall back to foreground server"))
 
     assert ca.main(["--config", str(cfg_path), "--open"]) == 0
-    assert calls == [("ensure", app, False), ("open", ["open", str(app)])]
+    # a freshly (re)started app opens its own window via the open-on-start marker: `open` on an
+    # app LaunchServices does not know yet fails with error -600
+    assert calls == [("ensure", app, False)]
+    assert (ca.DATA_DIR / "open-on-start").exists()
 
 
 def test_cli_open_without_app_prints_tip_before_serving(tmp_path, monkeypatch, capsys):

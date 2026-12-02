@@ -43,6 +43,10 @@ class AgendaApp(rumps.App):
         if with_server:
             self.ensure_server()
             self.ask_accessibility()
+            marker = ca.DATA_DIR / "open-on-start"
+            if marker.exists():
+                marker.unlink(missing_ok=True)
+                call_on_main(lambda: self.open_dashboard(None))
         self.timer = rumps.Timer(self.refresh, max(60, self.cfg.refresh_minutes * 60))
         self.timer.start()
         self.title_timer = rumps.Timer(self._tick, 30)

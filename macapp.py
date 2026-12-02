@@ -43,6 +43,55 @@ AGENT_PLIST = Path.home() / "Library" / "LaunchAgents" / f"{AGENT_LABEL}.plist"
 OLD_AGENTS = ("local.calendar-agenda", "local.calendar-agenda.menubar")  # pre-app background jobs
 LOG = Path.home() / "Library" / "Logs" / "calendar-agenda.log"
 
+# Self-contained uninstaller written next to the user's data at install time. `brew uninstall`
+# deletes the calweave-app command itself, so anyone who removes the brew package first (before
+# `calweave-app uninstall --remove-app`) can still cleanly stop the app, remove the login item
+# and delete the .app with this script.
+FALLBACK_UNINSTALLER = """#!/bin/bash
+# uninstall-calweave.sh - stop CalWeave and remove its login agent, without needing the brew package.
+#   uninstall-calweave.sh              keep ~/Applications/CalWeave.app
+#   uninstall-calweave.sh --remove-app also delete the app
+# Your config.yaml and cached calendar data in this folder are left alone.
+set -uo pipefail
+for LABEL in local.calendar-agenda.app local.calendar-agenda local.calendar-agenda.menubar; do
+  launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null && echo "stopped $LABEL"
+  rm -f "$HOME/Library/LaunchAgents/$LABEL.plist"
+done
+
+# the dashboard window runs as its own process, outside the launchd job
+PIDFILE="$HOME/Library/Application Support/CalendarAgenda/webview.pid"
+if [[ -f "$PIDFILE" ]]; then
+  PID="$(tr -dc '0-9' < "$PIDFILE")"
+  if [[ -n "$PID" ]] && ps -p "$PID" -o command= 2>/dev/null | grep -q webview_window; then
+    kill "$PID" 2>/dev/null && echo "closed the dashboard window"
+  fi
+  rm -f "$PIDFILE"
+fi
+
+if [[ $# -gt 0 && "$1" == "--remove-app" ]]; then
+  for APP in "$HOME/Applications/CalWeave.app" "$HOME/Applications/Calendar Agenda.app"; do
+    if [[ -d "$APP" ]]; then
+      rm -rf "$APP" && echo "deleted $APP"
+    fi
+  done
+fi
+echo "Done."
+if command -v brew >/dev/null 2>&1 && brew list --formula --full-name 2>/dev/null | grep -q '/calweave$'; then
+  echo "CalWeave is also installed with brew; remove it with:"
+  echo "  brew uninstall francoisharmse/calweave/calweave && brew untap francoisharmse/calweave"
+fi
+"""
+
+
+def write_fallback_uninstaller() -> Path:
+    import calendar_agenda as ca
+    ca.DATA_DIR.mkdir(parents=True, exist_ok=True)
+    script = ca.DATA_DIR / "uninstall-calweave.sh"
+    if not script.exists() or script.read_text() != FALLBACK_UNINSTALLER:
+        script.write_text(FALLBACK_UNINSTALLER)
+    script.chmod(0o755)
+    return script
+
 def _run(*cmd, **kw):
     return subprocess.run([str(c) for c in cmd], check=True, capture_output=True, text=True, **kw)
 
@@ -342,6 +391,24 @@ def status() -> str:
             f"log:        {LOG}")
 
 
+def _request_open_on_start() -> Path:
+    import calendar_agenda as ca
+    marker = ca.DATA_DIR / "open-on-start"
+    ca.DATA_DIR.mkdir(parents=True, exist_ok=True)
+    marker.write_text("1", encoding="utf-8")
+    return marker
+
+
+def _open_running_app(app: Path) -> None:
+    import calendar_agenda as ca
+    cfg = ca.load_config(require=False)
+    if not (cfg and ca.wait_for_server(cfg)):
+        return
+    r = subprocess.run(["open", str(app)], capture_output=True)
+    if r.returncode != 0:
+        subprocess.run(["open", ca.dashboard_url(cfg)], check=False)
+
+
 def main() -> int:
     p = argparse.ArgumentParser(description=f"Build/install {APP_NAME}.app")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -358,6 +425,7 @@ def main() -> int:
     if args.cmd == "build":
         print(f"Built {build()}")
     elif args.cmd in ("install", "ensure"):
+        write_fallback_uninstaller()
         before = cdhash() if APP_PATH.exists() else None
         app, changed = install_app()
         print(f"Built {app}" if changed else f"{app} is up to date")
@@ -368,6 +436,8 @@ def main() -> int:
             print(f"The app changed: grant CalWeave access again in {accessibility_settings_path()} when macOS asks.")
         for label in remove_old_agents():
             print(f"Removed old background job {label} (the app replaces it)")
+        will_start = args.cmd == "install" or changed or not agent_loaded()
+        marker = _request_open_on_start() if (args.open and will_start) else None
         done = ensure_agent(app, restart=args.cmd == "install", app_changed=changed)
         print({"loaded": f"Started {APP_NAME}", "restarted": f"Restarted {APP_NAME}",
                "unchanged": f"{APP_NAME} is already running"}[done]
@@ -375,10 +445,15 @@ def main() -> int:
         print("On first run macOS asks for Calendar access and Accessibility for 'CalWeave' "
               f"({accessibility_settings_path()}).")
         if args.open:
-            import calendar_agenda as ca
-            cfg = ca.load_config(require=False)
-            if cfg and ca.wait_for_server(cfg):
-                subprocess.run(["open", str(app)], check=False)
+            if done == "unchanged":
+                if marker is not None:
+                    marker.unlink(missing_ok=True)
+                _open_running_app(app)
+            else:
+                import calendar_agenda as ca
+                cfg = ca.load_config(require=False)
+                if cfg:
+                    ca.wait_for_server(cfg)
     elif args.cmd == "uninstall":
         remove_agent()
         print("Stopped and removed the login agent.")
@@ -387,6 +462,12 @@ def main() -> int:
         if args.remove_app and APP_PATH.exists():
             shutil.rmtree(APP_PATH)
             print(f"Deleted {APP_PATH}")
+        brew = shutil.which("brew") or next((c for c in ("/opt/homebrew/bin/brew", "/usr/local/bin/brew") if os.path.exists(c)), None)
+        if brew:
+            r = subprocess.run([brew, "list", "--formula", "--full-name"], capture_output=True, text=True)
+            if r.returncode == 0 and any(l.endswith("/calweave") for l in r.stdout.splitlines()):
+                print("To also remove the brew package and tap:")
+                print("  brew uninstall francoisharmse/calweave/calweave && brew untap francoisharmse/calweave")
     else:
         print(status())
     return 0

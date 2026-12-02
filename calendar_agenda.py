@@ -902,17 +902,25 @@ def main(argv: list[str] | None = None) -> int:
             import server
             cfg = load_config(args.config, require=False)
             if args.open and cfg and server_running(cfg):
-                target = str(macapp.APP_PATH) if macapp.APP_PATH.exists() and macapp.agent_loaded() else dashboard_url(cfg)
-                subprocess.run(["open", target], check=False)
+                if macapp.APP_PATH.exists() and macapp.agent_loaded():
+                    r = subprocess.run(["open", str(macapp.APP_PATH)], capture_output=True)
+                    if r.returncode != 0:
+                        subprocess.run(["open", dashboard_url(cfg)], check=False)
+                else:
+                    subprocess.run(["open", dashboard_url(cfg)], check=False)
                 print(f"Dashboard: {dashboard_url(cfg)}")
                 return 0
             if args.open and args.config == DEFAULT_CONFIG and macapp.APP_PATH.exists():
-                macapp.ensure_agent(macapp.APP_PATH, restart=False)
+                marker = macapp._request_open_on_start()
+                done = macapp.ensure_agent(macapp.APP_PATH, restart=False)
                 target_cfg = cfg or load_config(args.config, require=False)
                 if target_cfg and wait_for_server(target_cfg):
-                    subprocess.run(["open", str(macapp.APP_PATH)], check=False)
+                    if done == "unchanged":
+                        marker.unlink(missing_ok=True)
+                        macapp._open_running_app(macapp.APP_PATH)
                     print(f"CalWeave is running in the menu bar. Dashboard: {dashboard_url(target_cfg)}")
                     return 0
+                marker.unlink(missing_ok=True)
             if args.open and not macapp.APP_PATH.exists():
                 print("Tip: run 'calweave-app install' to add CalWeave to the menu bar and start it at login.",
                       file=sys.stderr)
